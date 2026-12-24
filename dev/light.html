@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Light and effects</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; }
+      #game { position: fixed; inset: 0; display: grid; place-items: center; }
+      vite-error-overlay { display: none; } /* other files may be mid-edit; errors still reach the console */
+      canvas { display: block; image-rendering: pixelated; }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <script type="module" src="/dev/light.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sound check</title>
+<style>
+  body { margin: 0; padding: 20px 24px 60px; background: #0a0e14; color: #d7dee0; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  h2 { margin: 22px 0 8px; font-size: 13px; font-weight: 600; color: #8e9aa3; }
+  button { margin: 0 6px 6px 0; padding: 5px 10px; background: #1a2633; color: #d7dee0; border: 1px solid #3a5368; font: inherit; cursor: pointer; }
+  button:hover { background: #263849; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #7fe3dc; outline-offset: 1px; }
+  button[aria-pressed="true"] { background: #1b5e6b; border-color: #2fa3ad; }
+  label { display: inline-grid; grid-template-columns: 70px 180px 44px; align-items: center; margin-right: 24px; }
+  select { background: #1a2633; color: inherit; border: 1px solid #3a5368; font: inherit; padding: 3px; }
+  #plots { display: grid; grid-template-columns: repeat(auto-fill, 340px); gap: 14px; margin-top: 16px; }
+  #plots figure { margin: 0; } #plots figcaption { color: #8e9aa3; }
+  body.plotting > :not(#plots) { display: none; }
+</style>
+</head>
+<body>
+<button id="unlock">Start sound</button> <button id="stop">Stop everything</button>
+<h2>Effects</h2><div id="sfx"></div>
+<h2>Track</h2><div id="tracks"></div>
+<h2>Mood</h2><div id="moods"></div>
+<h2>Place</h2><div id="place"></div>
+<h2>Drone</h2><div id="drone"></div>
+<h2>Volumes</h2><div id="volumes"></div>
+<div id="plots"></div>
+<script type="module" src="./audio.ts"></script>
+</body>
+</html>

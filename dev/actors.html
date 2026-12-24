@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Actors</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; }
+      #game { position: fixed; left: 0; top: 0; }
+      canvas { display: block; image-rendering: pixelated; }
+      .tag { position: fixed; color: #5b7a8f; font: 11px/1 ui-monospace, Menlo, monospace; white-space: nowrap; }
+      nav { position: fixed; right: 12px; top: 8px; font: 12px ui-monospace, Menlo, monospace; }
+      nav a { color: #8fb0bf; margin-left: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <nav><a href="?page=player">player</a><a href="?page=drones">drones</a><a href="?page=motion">motion</a></nav>
+    <script type="module" src="./actors.ts"></script>
+  </body>
+</html>

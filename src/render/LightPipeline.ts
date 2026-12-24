@@ -1,0 +1,157 @@
+// The last step of drawing the world: takes the painted scene and decides how much of it the light shows.
+// Brightness falls in hard steps with dithered borders fixed to the world, then colours come from the table in colormap.ts.
+import Phaser from 'phaser';
+import { PALETTE, type ColorName } from '../art/palette';
+import { VIEW_H, VIEW_W } from '../core/types';
+import { MAP_H, MAP_W } from './LightBuffer';
+import { NAMES, STEPS, TINTS } from './colormap';
+
+type Tex = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
+
+const at = (n: ColorName): string => `uPalette[${NAMES.indexOf(n)}]`;
+const FRAG = `
+#define SHADER_NAME BLACKSITE_LIGHT
+precision highp float;
+varying vec2 outTexCoord;
+uniform sampler2D uMainSampler;
+uniform sampler2D uLight;
+uniform sampler2D uCones;
+uniform sampler2D uSurface;
+uniform sampler2D uTable;
+uniform vec3 uPalette[${NAMES.length}];
+uniform vec2 uCam;      // world pixel at the top left of the screen
+uniform vec2 uOrigin;   // world pixel at the top left of the light maps
+uniform vec2 uRoom;     // room size in pixels
+uniform float uTime;
+uniform float uCalm;    // 1 = reduced flashing
+
+/** How much of each step is spent on its dithered border. */
+const float SPREAD = 0.34;
+const vec2 VIEW = vec2(${VIEW_W}.0, ${VIEW_H}.0);
+const vec2 MAP = vec2(${MAP_W}.0, ${MAP_H}.0);
+
+float bayer2(vec2 p) { p = mod(p, 2.0); return p.x < 0.5 ? (p.y < 0.5 ? 0.0 : 3.0) : (p.y < 0.5 ? 2.0 : 1.0); }
+/** 4x4 ordered dither, 0..1 */
+float bayer(vec2 p) { return (bayer2(p) * 4.0 + bayer2(floor(p * 0.5)) + 0.5) / 16.0; }
+/** The same without its sparsest patterns: a border goes 1/8, 1/4, 1/2, 3/4, 7/8 and never leaves stray specks. */
+float tidy(float d) { return clamp((floor(d * 8.0) + 0.5) / 8.0, 0.1875, 0.8125); }
+
+/** Brightness to step number. Step 3 starts at 0.34: exactly where the simulation starts to count you as lit. */
+float stepOf(float b) {
+  if (b < 0.06) return b / 0.06;
+  if (b < 0.16) return 1.0 + (b - 0.06) / 0.10;
+  if (b < 0.34) return 2.0 + (b - 0.16) / 0.18;
+  if (b < 0.70) return 3.0 + (b - 0.34) / 0.36;
+  if (b < 1.08) return 4.0 + (b - 0.70) / 0.38;
+  return 5.0 + min(0.5, b - 1.08);
+}
+vec4 cones(vec2 at) { return texture2D(uCones, (at - uOrigin + 0.5) / MAP); }
+float coneIn(vec4 c, float mood) { return mood < 0.5 ? c.r : mood < 1.5 ? c.g : c.b; }
+vec4 table(float colour, float tint, float level) {
+  return texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, (tint * ${STEPS}.0 + level + 0.5) / ${NAMES.length ? TINTS.length * STEPS : 1}.0));
+}
+
+/** Outline of a cone in the brightest or darkest tone of its mood. */
+vec3 edge(float mood, float bright) {
+  vec3 hi = mood < 0.5 ? ${at('glow')} : mood < 1.5 ? ${at('amber3')} : ${at('red3')};
+  vec3 lo = mood < 0.5 ? ${at('teal0')} : mood < 1.5 ? ${at('amber0')} : ${at('red0')};
+  return bright > 0.5 ? hi : lo;
+}
+
+void main() {
+  vec2 p = floor(outTexCoord * VIEW);
+  p.y = VIEW.y - 1.0 - p.y;
+  vec2 w = p + uCam;
+  vec3 src = texture2D(uMainSampler, outTexCoord).rgb;
+
+  // Which palette colour was painted here?
+  float colour = 0.0, near = 9.0;
+  for (int i = 0; i < ${NAMES.length}; i++) {
+    vec3 d = src - uPalette[i];
+    float e = dot(d, d);
+    if (e < near) { near = e; colour = float(i); }
+  }
+
+  if (w.x < 0.0 || w.y < 0.0 || w.x >= uRoom.x || w.y >= uRoom.y) { gl_FragColor = vec4(uPalette[0], 1.0); return; }
+  vec4 s = texture2D(uSurface, (w + 0.5) / uRoom);
+  vec2 from = w + floor(s.rg * 255.0 + 0.5) - 128.0;
+  bool isFloor = s.a > 0.9, isFace = s.a > 0.6 && s.a < 0.75, isBlock = s.a > 0.35 && s.a < 0.5;
+
+  vec4 L = texture2D(uLight, (from - uOrigin + 0.5) / MAP) * 2.0;
+  float teal = cones(from).a * 2.0;
+  float total = L.r + L.g + L.b + L.a + teal;
+  float d1 = bayer(w), d2 = bayer(w.yx + vec2(1.0, 2.0));
+  float level = clamp(floor(stepOf(total * s.b) + (tidy(d1) - 0.5) * SPREAD), 0.0, 5.0);
+
+  // Where two kinds of light meet they are interleaved, not blended.
+  // The steep power keeps that to a narrow border. Red wins easily, so alarm beams stay solid.
+  vec4 W = L * L * vec4(1.0, 1.0, 1.0, 5.0); W *= W;
+  float Wt = teal * teal; Wt *= Wt;
+  float pickAt = tidy(d2) * (W.r + W.g + W.b + W.a + Wt);
+  float tint = pickAt < W.r ? 0.0 : pickAt < W.r + W.g ? 1.0 : pickAt < W.r + W.g + W.b ? 2.0 : pickAt < W.r + W.g + W.b + W.a ? 3.0 : 4.0;
+  if (total < 0.02) tint = 0.0;
+
+  // Detection cones. On a wall they only spill a little way up from where they meet it.
+  vec2 at = from;
+  float up = 0.0;
+  if (isFace) { up = floor((from.y - w.y - 2.0) / 1.4 + 0.5); at.y = from.y - floor(up * 0.4); }
+  vec4 C = cones(at);
+  float mood = C.b > 0.1 ? 2.0 : C.g > 0.1 ? 1.0 : 0.0;
+  float v = coneIn(C, mood);
+  if (v > 0.1 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
+    bool inner = v > 0.6;
+    bool band = inner ? v > 0.85 : v > 0.4;
+    float tone = 5.0 + mood;
+    float low = 1.0;
+    if (isFloor) {
+      low = min(min(coneIn(cones(at + vec2(1.0, 0.0)), mood), coneIn(cones(at - vec2(1.0, 0.0)), mood)),
+                min(coneIn(cones(at + vec2(0.0, 1.0)), mood), coneIn(cones(at - vec2(0.0, 1.0)), mood)));
+    }
+    if (inner) {
+      // Solid colour, brighter than its surroundings whatever they are.
+      tint = tone;
+      level = band ? 5.0 : 4.0;
+      if (low < 0.6) { gl_FragColor = vec4(edge(mood, 1.0), 1.0); return; }
+    } else {
+      if (d1 < (band ? 0.82 : 0.5)) { tint = tone; level = clamp(level, 1.0, band ? 4.0 : 3.0); }
+      // Light and dark dots in turn: one of them stands out on any floor.
+      if (low < 0.1) { gl_FragColor = vec4(edge(mood, mod(w.x + w.y, 2.0)), 1.0); return; }
+    }
+  }
+
+  // Screens, status lights and sparks give off their own light.
+  float own = floor(texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, 0.5 / ${TINTS.length * STEPS}.0)).a * 8.0 + 0.1);
+  if (own > level || (own >= 3.0 && tint > 4.5)) { level = max(own, min(level, 4.0)); tint = 0.0; }
+
+  gl_FragColor = vec4(table(colour, tint, level).rgb, 1.0);
+}`;
+
+const rgb = new Float32Array(NAMES.flatMap((n) => [PALETTE[n] >> 16, (PALETTE[n] >> 8) & 255, PALETTE[n] & 255].map((v) => v / 255)));
+
+export class LightPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
+  static readonly KEY = 'BlacksiteLight';
+  light: Tex | null = null;
+  cones: Tex | null = null;
+  surface: Tex | null = null;
+  table: Tex | null = null;
+  originX = 0; originY = 0; roomW = 1; roomH = 1; time = 0; calm = false;
+
+  constructor(game: Phaser.Game) { super({ game, name: LightPipeline.KEY, fragShader: FRAG }); }
+
+  override onDraw(target: Phaser.Renderer.WebGL.RenderTarget): void {
+    if (this.light && this.cones && this.surface && this.table) {
+      this.set1i('uLight', 1); this.set1i('uCones', 2); this.set1i('uSurface', 3); this.set1i('uTable', 4);
+      this.currentShader.set3fv('uPalette', rgb as unknown as number[]);
+      // Read the camera now, not when the maps were drawn: a screen shake may have moved it by a few pixels since.
+      const cam = this.gameObject as Phaser.Cameras.Scene2D.Camera;
+      this.set2f('uCam', Math.floor(cam.scrollX), Math.floor(cam.scrollY));
+      this.set2f('uOrigin', this.originX, this.originY);
+      this.set2f('uRoom', this.roomW, this.roomH);
+      this.set1f('uTime', this.time);
+      this.set1f('uCalm', this.calm ? 1 : 0);
+      this.bindTexture(this.light, 1); this.bindTexture(this.cones, 2); this.bindTexture(this.surface, 3); this.bindTexture(this.table, 4);
+      this.gl.activeTexture(this.gl.TEXTURE0);
+    }
+    this.bindAndDraw(target);
+  }
+}

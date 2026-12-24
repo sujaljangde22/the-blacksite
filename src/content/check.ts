@@ -24,8 +24,10 @@ export class RoomMap {
   readonly container: Uint8Array;
   readonly opaque: Uint8Array;
   readonly sight: SightGrid;
+  readonly room: RoomDef;
 
-  constructor(readonly room: RoomDef) {
+  constructor(room: RoomDef) {
+    this.room = room;
     this.h = room.grid.length;
     this.w = Math.max(0, ...room.grid.map((r) => r.length));
     const n = this.w * this.h;

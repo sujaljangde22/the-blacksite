@@ -15,11 +15,7 @@ export async function lab(b: Bot, c: Choices): Promise<void> {
   }
   await b.use(pickup(b, 'card1'), 'Take Keycard I');
   if (c.logs) await b.read(logIn(b, 'log02'));
-  await b.use('lab-office', 'Open'); await b.wait(0.4);
-  if (c.office === 'duct') {
-    await b.approachThroughOpen('lab-office', 'lab-test-door');
-    await b.use('lab-test-door', 'Open'); await b.wait(1);
-  }
+  if (c.office === 'duct') { await b.outTo('lab-office', 'lab-test-door', 'Open'); await b.wait(1); } else { await b.use('lab-office', 'Open'); await b.wait(0.4); }
   await b.power('panel-lab', ['ward']);
   if (c.office === 'duct') { await b.use('lab-ward-door', 'Open'); await b.wait(1); }
   await b.through('lab-storage', 'storage');
@@ -57,9 +53,8 @@ export async function security(b: Bot, c: Choices): Promise<void> {
     await b.solve('term-laser');
     await b.through('cage-door', spot(b, pickup(b, 'card2')));
     await b.use(pickup(b, 'card2'), 'Take Keycard II');
-    await b.use('cage-door', 'Open'); await b.wait(0.3);
-  } else await b.power('panel-security-a', ['control']);
-  await b.use('control-door', 'Open'); await b.wait(1);
+    await b.outTo('cage-door', 'control-door', 'Open'); await b.wait(1);
+  } else { await b.power('panel-security-a', ['control']); await b.use('control-door', 'Open'); await b.wait(1); }
   if (c.lasers === 'lit') await b.power('panel-security-b', ['control']);
   if (c.logs) await b.read(logIn(b, 'log06'));
   await b.solve('term-grid');
@@ -68,9 +63,8 @@ export async function security(b: Bot, c: Choices): Promise<void> {
     await b.power('panel-security-a', ['check', 'bay', 'ward']);
     await b.through('cage-door', spot(b, pickup(b, 'card2')));
     await b.use(pickup(b, 'card2'), 'Take Keycard II');
-    await b.use('cage-door', 'Open'); await b.wait(0.3);
-  }
-  await b.use('hatch-security', 'Climb down');
+    await b.outTo('cage-door', 'hatch-security', 'Climb down');
+  } else await b.use('hatch-security', 'Climb down');
   await b.until('the hatch', () => b.w.room.id === 'lab' && !b.w.over, 5);
 }
 export async function lobbyEarly(b: Bot): Promise<void> {

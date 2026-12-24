@@ -186,3 +186,48 @@ describe('the escape', () => {
     expect(w.panel('panel').mode).toBe('spent');
   });
 });
+
+describe('awkward moments', () => {
+  it('a save written mid-chase never happens', () => {
+    const w = makeWorld({ drones: [orderly()] }, { zones: on });
+    put(w, 12, 10);
+    for (let i = 0; i < 600 && !w.drones[0].hunting; i++) run(w, 1 / 60);
+    expect(w.drones[0].hunting).toBe(true);
+    expect(w.checkpoint()).toBe(false);
+  });
+  it('locker hiding is broken only by a drone that watched you get in', () => {
+    const w = makeWorld({ drones: [orderly({ route: [[12, 6]] })] }, { zones: on });
+    put(w, 12, 4);
+    for (let i = 0; i < 900 && w.drones[0].mood !== 'chase'; i++) run(w, 1 / 60);
+    expect(w.drones[0].mood).toBe('chase');
+    w.step({ mx: 0, my: -1, run: false, sneak: false, use: true, throwing: false }, 1 / 60);
+    run(w, 4);
+    expect(w.over).toBe('caught');
+  });
+  it('a used item cannot be collected twice', () => {
+    const w = makeWorld({ objects: [{ kind: 'pickup', id: 'c', x: 5, y: 5, item: 'card1' }] });
+    put(w, 5, 5); use(w); use(w); use(w);
+    expect(w.state.items).toEqual(['card1']);
+  });
+  it('throwing with no bolts says so once and does not freeze the player', () => {
+    const w = makeWorld({}, { bolts: 0 });
+    const events = run(w, 1, { throwing: true, mx: 1 });
+    expect(events.filter((e) => e.type === 'denied')).toHaveLength(1);
+    expect(w.player.x).toBeGreaterThan(80);
+  });
+  it('the wrong code does nothing', () => {
+    const w = makeWorld({ objects: [{ kind: 'door', id: 'door', x: 15, y: 5, w: 2, h: 2, axis: 'v', zone: 'test', code: 'log03' }] });
+    expect(w.tryCode('door', '0000')).toBe(false);
+    expect(w.tryCode('door', '4417')).toBe(true);
+    run(w, 1);
+    expect(w.objState('door').open).toBe(1);
+  });
+  it('restarting keeps the count of times caught and puts everything else back', () => {
+    const w = makeWorld({ objects: [{ kind: 'pickup', id: 'c', x: 5, y: 5, item: 'card1' }] });
+    put(w, 5, 5); use(w);
+    w.state.stats.caught = 3;
+    w.restart();
+    expect(w.state.items).toEqual([]);
+    expect(w.state.stats.caught).toBe(3);
+  });
+});

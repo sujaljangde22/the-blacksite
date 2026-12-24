@@ -53,29 +53,31 @@ export class Bot {
   }
   private get tile(): [number, number] { return [Math.floor(this.w.player.x / TILE), Math.floor(this.w.player.y / TILE)]; }
   /** Follow a path nobody will see. Tries again from wherever it is if the plan goes stale. */
-  private async sneakTo(goals: [number, number][], stay: number): Promise<void> {
+  private async sneakTo(goals: [number, number][], stay: number, most = 6): Promise<boolean> {
     const room = this.w.room.id;
-    for (let tries = 0; tries < 6; tries++) {
+    for (let tries = 0; tries < most; tries++) {
       const w = this.w;
-      if (w.room.id !== room || w.over) return;
+      if (w.room.id !== room || w.over) return true;
       const plan = cross(w, this.tile, goals, { stay, margin: tries < 3 ? 8 : 2 });
       if (!plan.ok) { await this.wait(1); continue; }
       for (const [x, y] of plan.path) {
         const gx = (x + 0.5) * TILE, gy = (y + 0.5) * TILE;
         for (let k = 0; k < DT * 60; k++) {
           const p = this.w.player, dx = gx - p.x, dy = gy - p.y;
-          if (this.w.room.id !== room || this.w.over) return;
+          if (this.w.room.id !== room || this.w.over) return true;
           await this.d.tick({ ...NO_INPUT, mx: Math.abs(dx) > 1 ? Math.sign(dx) : 0, my: Math.abs(dy) > 1 ? Math.sign(dy) : 0 });
         }
       }
       const [x, y] = this.tile;
-      if (goals.some(([a, b]) => a === x && b === y)) return;
+      if (goals.some(([a, b]) => a === x && b === y)) return true;
     }
-    if (this.w.room.id === room && !this.w.over) this.fail(`no unseen way to ${goals.map((g) => g.join()).join(' or ')}`);
+    if (this.w.room.id !== room || this.w.over) return true;
+    if (most < 6) return false;
+    return this.fail(`no unseen way to ${goals.map((g) => g.join()).join(' or ')}`);
   }
   /** Walk to a tile. Stops early on a room change. */
   async walk(tx: number, ty: number, how: Partial<PlayerInput> = {}): Promise<void> {
-    if (this.careful && !how.run) return this.sneakTo([[tx, ty]], 0.25);
+    if (this.careful && !how.run) { await this.sneakTo([[tx, ty]], 0.25); return; }
     const room = this.w.room.id, goal = { x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE };
     for (let tries = 0; tries < 60 * 60; ) {
       const w = this.w, p = w.player;
@@ -126,16 +128,34 @@ export class Bot {
   async through(id: string, to: [number, number] | RoomId, how: Partial<PlayerInput> = {}): Promise<void> {
     const door = this.w.room.objects.find((o) => o.id === id);
     if (door?.kind !== 'door') this.fail(`${id} is not a door`);
-    if (this.w.objState(id).open < 0.6) { await this.use(id, 'Open', how); await this.until(`${id} to open`, () => this.w.objState(id).open >= 0.6, 3); }
-    if (typeof to !== 'string') { await this.walk(to[0], to[1], how); return; }
-    const exit = this.w.room.objects.filter((o) => o.kind === 'exit' && o.to === to).map(footprint)[0] ?? this.fail(`no exit to ${to}`);
-    await this.walk(exit.x + Math.floor(exit.w / 2), exit.y + Math.floor(exit.h / 2), how);
-    await this.until(`arrival in ${to}`, () => this.w.room.id === to && !this.w.over, 8);
+    const exit = typeof to === 'string' ? this.w.room.objects.filter((o) => o.kind === 'exit' && o.to === to).map(footprint)[0] ?? this.fail(`no exit to ${to}`) : null;
+    const goal: [number, number] = exit ? [exit.x + Math.floor(exit.w / 2), exit.y + Math.floor(exit.h / 2)] : (to as [number, number]);
+    for (let i = 0; ; i++) {
+      if (this.w.objState(id).open < 0.6) {
+        this.linger = 3; await this.use(id, 'Open', how); this.linger = 1;
+        await this.until(`${id} to open`, () => this.w.objState(id).open >= 0.6, 3);
+      }
+      if (!this.careful || how.run) { await this.walk(goal[0], goal[1], how); break; }
+      // Wait for a gap; the door may close again meanwhile.
+      if (await this.sneakTo([goal], 0, 1)) break;
+      if (i > 20) this.fail(`no gap to get through ${id}`);
+    }
+    if (exit) await this.until(`arrival in ${to}`, () => this.w.room.id === to && !this.w.over, 8);
   }
-  /** Leave a room whose door is open, up to the next thing. */
-  async approachThroughOpen(door: string, next: string): Promise<void> {
-    if (this.w.objState(door).open < 0.6) { await this.use(door, 'Open'); await this.wait(0.4); }
-    await this.approach(next);
+  /** From inside a closed-off space: open its door and slip out to something in one go. */
+  async outTo(door: string, id: string, text?: string): Promise<void> {
+    // It may still be closing from the way in.
+    await this.until(`${door} to close`, () => this.w.objState(door).open < 0.6, 6);
+    for (let i = 0; ; i++) {
+      if (this.w.objState(door).open < 0.6) { await this.use(door, 'Open'); await this.until(`${door} to open`, () => this.w.objState(door).open >= 0.6, 3); }
+      if (!this.careful) break;
+      const o = this.w.room.objects.find((q) => q.id === id)!, r = footprint(o), spots: [number, number][] = [];
+      for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) if (!this.w.grid.solid(x, y)) spots.push([x, y]);
+      if (await this.sneakTo(spots, this.linger, 1)) break;
+      if (i > 25) this.fail(`no gap to get from ${door} to ${id}`);
+      await this.wait(1);
+    }
+    await this.use(id, text);
   }
   async power(panel: string, on: ZoneId[]): Promise<void> {
     await this.use(panel, 'Use power panel');
