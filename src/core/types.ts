@@ -280,6 +280,7 @@ export type GameEvent =
   | { type: 'pickup'; item: ItemId | 'bolts'; text: string }
   | { type: 'hide'; id: string; entered: boolean }
   | { type: 'duct'; id: string }
+  | { type: 'wedge'; id: string }
   | { type: 'throw' } | { type: 'boltLand'; x: number; y: number }
   | { type: 'machine'; id: string; on: boolean }
   | { type: 'switch'; id: string; action: SwitchObj['action'] }
