@@ -492,16 +492,20 @@ export class World {
     }
     this.bolts = this.bolts.filter((b) => b.t !== Infinity);
   }
-  private updateLight(): void {
-    const p = this.player;
+  /** Brightness at a point from fixtures that are on. */
+  lightAt(x: number, y: number): number {
     let sum = 0;
     for (const l of this.lights) {
       if (l.def.zone !== null && (!this.state.zones[l.def.zone] || this.since[l.def.zone] < 0.4)) continue;
-      const d = Math.hypot(p.x - l.x, p.y - l.y), r = l.def.r * TILE;
-      if (d >= r || !canSee(l.grid, l.x, l.y, p.x, p.y)) continue;
-      sum += (l.def.power ?? 1) * falloff(d / r) * rotorAt(l.def, Math.atan2(p.y - l.y, p.x - l.x), this.time);
+      const d = Math.hypot(x - l.x, y - l.y), r = l.def.r * TILE;
+      if (d >= r || !canSee(l.grid, l.x, l.y, x, y)) continue;
+      sum += (l.def.power ?? 1) * falloff(d / r) * rotorAt(l.def, Math.atan2(y - l.y, x - l.x), this.time);
     }
-    p.light = Math.min(1, sum);
+    return Math.min(1, sum);
+  }
+  private updateLight(): void {
+    const p = this.player;
+    p.light = this.lightAt(p.x, p.y);
     p.lit = p.hiddenIn === null && p.light >= SENSE.litAt;
   }
 
