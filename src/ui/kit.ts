@@ -167,9 +167,8 @@ export const easeIn = (v: number): number => clamp(v) ** 3;
 /** Runs past the end and settles, for parts that seat with a knock. */
 export const seat = (v: number): number => { const x = clamp(v); return x < 0.7 ? 1.08 * easeInOut(x / 0.7) : 1.08 - 0.08 * easeInOut((x - 0.7) / 0.3); };
 export const easeInOut = (v: number): number => { const x = clamp(v); return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2; };
-/** The slow beat behind everything: 0..1, once every four seconds. */
+/** Seconds between beats of the slow pulse behind everything. */
 export const PULSE = 4;
-export const pulseAt = (t: number): number => 0.5 + 0.5 * Math.cos(((t % PULSE) / PULSE) * Math.PI * 2);
 
 // ------------------------------------------------------------------ menus
 export interface MenuItem { id: string; label: string; /** Second line in small print. */ note?: string }

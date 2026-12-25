@@ -176,7 +176,7 @@ export class LightView implements LightViewApi {
     // Furniture stands up out of the fog, so its picture must not be fogged like the floor it hides.
     for (const d of this.room.decor) {
       const def = DECOR[d.key], sprites = DECOR_SPRITES[d.key];
-      if (def.layer !== 'stand' || !sprites?.length) continue;
+      if (def.layer !== 'stand' || !def.solid || !sprites?.length) continue;
       const foot = d.y + def.h, height = def.h * TILE - Math.min(...sprites.map((s) => s.dy));
       for (let y = Math.max(0, Math.floor(foot - height / TILE)); y < foot; y++) for (let x = d.x; x < d.x + def.w; x++) {
         const o = (y * cols + x) * 4;

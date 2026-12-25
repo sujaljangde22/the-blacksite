@@ -13,7 +13,7 @@ import { Hud } from './scenes/Hud';
 import { Panel } from './scenes/Panel';
 import { Terminal } from './scenes/Terminal';
 import { Keypad } from './scenes/Keypad';
-import { Wrist } from './scenes/Wrist';
+import { forgetMarks, Wrist } from './scenes/Wrist';
 import { Pause } from './scenes/Pause';
 import { Intro } from './scenes/Intro';
 import { Caught } from './scenes/Caught';
@@ -45,7 +45,7 @@ const app: AppApi = {
     const s = loadSave()?.checkpoint;
     return s ? { room: s.room, time: s.stats.time, logs: s.logs.length } : null;
   },
-  newGame: () => start('new'),
+  newGame: () => { forgetMarks(); start('new'); },
   continueGame: () => start('continue'),
   toTitle: () => start('attract'),
   setFullscreen: (on) => {

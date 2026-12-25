@@ -65,6 +65,14 @@ describe('power and doors', () => {
     w.toggleZone('panel', 'ward');
     expect(w.panel('panel').used).toBe(0);
   });
+  it('a full panel names the zone that will go dark, and it does', () => {
+    const w = makeWorld({}, { zones: on });
+    expect(w.panel('panel').sheds).toBe('Ward');
+    w.toggleZone('panel', 'test');
+    expect(w.state.zones.ward).toBe(false);
+    w.toggleZone('panel', 'test');
+    expect(w.panel('panel').sheds).toBeNull();
+  });
   it('powered doors open, close after three seconds, and need power', () => {
     const w = makeWorld();
     put(w, 14, 5);

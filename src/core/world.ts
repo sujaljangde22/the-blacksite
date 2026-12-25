@@ -775,10 +775,11 @@ export class World {
   panel(id: string): PanelView {
     const def = this.panelDef(id), s = this.state, scope = this.panelScope(def);
     const mode = s.escape ? (s.escape.usedPanels.includes(id) ? 'spent' : 'blackout') : scope.zones.length ? 'route' : 'dead';
-    const zones = s.escape ? ZONE_IDS : scope.zones;
+    const zones = s.escape ? ZONE_IDS : scope.zones, used = zones.filter((z) => s.zones[z]).length;
+    const oldest = used >= scope.feeds ? this.litOrder.find((z) => zones.includes(z)) : undefined;
     return {
-      id, mode, title: this.has('linked') ? 'Site power' : `${ROOM_NAMES[this.room.id]} power`,
-      feeds: scope.feeds, used: zones.filter((z) => s.zones[z]).length,
+      id, mode, sheds: oldest ? zoneName(oldest) : null, title: this.has('linked') ? 'Site power' : `${ROOM_NAMES[this.room.id]} power`,
+      feeds: scope.feeds, used,
       zones: ZONES.filter((z) => zones.includes(z.id)).map((z) => ({ ...z, on: s.zones[z.id], wakes: this.wakes(z.id), here: z.room === this.room.id })),
       canShutDown: this.room.id === 'lift' && this.has('liftHere') && s.logs.length >= LOGS_FOR_BLACKOUT,
     };

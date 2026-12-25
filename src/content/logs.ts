@@ -44,4 +44,3 @@ export const LOGS: LogEntry[] = [
     'All staff leave by the maintenance ladder behind the shaft. It is ninety metres. It needs no power and it never has.',
     'Last one out, turn off the light.' ] },
 ];
-export const logById = (id: string): LogEntry => LOGS.find((l) => l.id === id)!;

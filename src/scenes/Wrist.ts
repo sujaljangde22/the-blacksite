@@ -15,6 +15,8 @@ const READ_KEY = 'blacksite.read.v1';
 interface Thing { id: ItemId | 'bolts' | 'code'; name: string; use: string; code?: string }
 
 const readMarks = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(READ_KEY) ?? '[]') as string[]); } catch { return new Set(); } };
+/** A new game starts with every log unread. */
+export const forgetMarks = (): void => { try { localStorage.removeItem(READ_KEY); } catch { /* nothing kept */ } };
 const keepMarks = (m: Set<string>): void => { try { localStorage.setItem(READ_KEY, JSON.stringify([...m])); } catch { /* marks last for this visit */ } };
 
 export class Wrist extends Overlay {

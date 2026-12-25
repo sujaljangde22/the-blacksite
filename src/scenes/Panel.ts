@@ -262,8 +262,7 @@ export class Panel extends Overlay {
     const stops = z.wakes ? `Stops ${z.wakes}` : 'No machines there';
     if (v.mode === 'blackout') { say([[`Black out the ${z.name}`, 'ink'], [stops, 'iron1'], ['The power returns after ten seconds', 'iron1']]); return; }
     if (z.on) { say([[`Cut the ${z.name}`, 'ink'], [stops, 'iron1'], ['Its feed goes back to the rack', 'iron1']]); return; }
-    const lit = v.zones.filter((q) => q.on);
-    const cost = v.used < v.feeds ? 'Uses a spare feed' : lit.length === 1 ? `The ${lit[0].name} goes dark` : 'The zone lit longest goes dark';
+    const cost = v.sheds ? `The ${v.sheds} goes dark` : 'Uses a spare feed';
     say([[`Light the ${z.name}`, 'ink'], [z.wakes ? `Wakes ${z.wakes}` : 'No machines there', 'ink'], [cost, 'iron1']]);
   }
   /** Drawn shut when the panel has no supply. */

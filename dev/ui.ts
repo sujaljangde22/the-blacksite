@@ -1,9 +1,9 @@
 // Bench for the interface: opens any screen against a pretend game.
 //   ?page=<scene key>|fonts   &state=<comma list, see below>   &scale=3
 // state: linked, spare, blackout, dead, spent, shutdown, lab|storage|security|reactor|lift (panel and room),
-//        laser|grid|pump (terminal), solved, known, dark, hidden, sneak, run, loud, suspicious, search, chase, alarm, locked,
+//        laser|grid|pump (terminal), known, dark, hidden, sneak, run, loud, suspicious, search, chase, alarm, locked,
 //        timer|late, lift, toasts, nosave, few, full, log=<id> as &log=log03, flash (reduced), relaxed,
-//        surface|blackout as &ending=, rows as &skip=<seconds>
+//        surface|blackout as &ending=
 // window.calls lists everything the screens asked the game to do.
 import Phaser from 'phaser';
 import type { AppApi, HudView, PanelView, SceneData, UiGame } from '../src/contracts';
@@ -73,6 +73,7 @@ const ui: UiGame = {
       id, title: TITLES[group], mode, feeds, used: ZONE_IDS.filter((z) => list.includes(z) && zones[z]).length,
       zones: ZONES.filter((z) => list.includes(z.id)).map((z) => ({ id: z.id, room: z.room, name: z.name, on: zones[z.id], wakes: WAKES[z.id], here: z.room === group })),
       canShutDown: st.has('shutdown'),
+      sheds: litOrder.length >= feeds ? ZONES.find((z) => z.id === litOrder[0])!.name : null,
     };
   },
   toggleZone(panelId, zone) {

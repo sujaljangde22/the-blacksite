@@ -109,6 +109,8 @@ export interface PanelView {
   mode: 'route' | 'blackout' | 'dead' | 'spent';
   feeds: number; used: number;
   zones: PanelZone[];
+  /** Name of the zone that goes dark if one more is lit. Null while there is a spare feed. */
+  sheds: string | null;
   /** Only in the lift lobby once the lift is here and enough logs are read. */
   canShutDown: boolean;
 }
