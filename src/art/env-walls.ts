@@ -327,7 +327,7 @@ function drawSign(face: Px, id: RoomId, s: Sign): void {
   const L = LETTER[id], cw = capsWidth(s.word), x = s.tx * TILE + ((s.need * TILE - cw) >> 1), y = (s.y - 1) * TILE + L.v, t = new Px(cw, 7).caps(0, 0, s.word, L.c);
   const plate = id === 'reactor' || id === 'storage';
   if (plate) face.rect(x - 4, y - 3, t.w + 8, 13, 'coal').hl(x - 4, y - 3, t.w + 8, 'iron2').vl(x - 4, y - 3, 13, 'iron1').hl(x - 4, y + 10, t.w + 8, 'black').dots('iron3', x - 3, y - 2, x + t.w + 2, y - 2);
-  for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (t.has(i, j) && (plate || noise(x + i, y + j, 3, 91) < 0.88)) face.set(x + i, y + j, L.c);
+  for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (t.has(i, j) && (plate || noise(x + i, y + j, 3, 91) < 0.96)) face.set(x + i, y + j, L.c);
 }
 
 const RIM: Record<RoomId, { lip: C; hi: C; lo: C }> = {

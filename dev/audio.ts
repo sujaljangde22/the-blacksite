@@ -108,6 +108,25 @@ function measure(b: AudioBuffer): Report {
   };
 }
 
+/** Plays the way the game does: music written a little ahead, finished sounds unhooked as time passes. */
+async function perform(track: TrackId, secs: number, act?: (e: Engine, t: number) => void): Promise<{ buffer: AudioBuffer; msPerSecond: number; mostVoices: number; left: number }> {
+  const ctx = new OfflineAudioContext(2, secs * RATE, RATE), e = new Engine(ctx, 0, 7), step = (128 * 40) / RATE;
+  let most = 0;
+  const count = (): number => e.music.voices + e.sfx.count + e.drones.count;
+  const tick = (): void => { const t = ctx.currentTime; act?.(e, t); e.tick(t, t + 0.9); most = Math.max(most, count()); };
+  e.music.play(track, 0);
+  tick();
+  for (let t = step; t < secs - step; t += step) void ctx.suspend(t).then(() => { tick(); void ctx.resume(); });
+  const from = performance.now(), buffer = await ctx.startRendering(), spent = performance.now() - from;
+  e.drones.update([], secs); e.tick(secs, 0); e.tick(secs + 60, 0);
+  return { buffer, msPerSecond: Math.round(spent / secs), mostVoices: most, left: count() };
+}
+/** What a long stretch costs (milliseconds of work per second of sound) and whether anything is left behind. */
+async function soak(track: TrackId, secs: number, play = false): Promise<object> {
+  const { buffer, ...cost } = await perform(track, secs, play ? busy : undefined), m = measure(buffer);
+  return { ...cost, peak: m.peak, loud: m.loud, bad: m.bad };
+}
+
 const drone = (type: DroneVoice['type'], mood: DroneMood, near = 1, awake = 1, pan = 0): DroneVoice => ({ id: type, type, mood, awake, near, pan });
 /** Feed drones the way the game does, many times a second. */
 function fly(e: Engine, from: number, to: number, at: (t: number) => DroneVoice[]): void {
@@ -135,10 +154,6 @@ function catalogue(): Record<string, [number, Setup]> {
     e.music.setMood('chase', 20); e.music.pump(20, 28);
     e.music.setMood('calm', 28); e.music.pump(28, 40);
   }];
-  all['music:escape:full'] = [136, (e) => { e.music.play('escape', 0); e.music.pump(0, 136); }];
-  all['music:surface:full'] = [56, (e) => { e.music.play('surface', 0); e.music.pump(0, 56); }];
-  all['music:blackout:full'] = [44, (e) => { e.music.play('blackout', 0); e.music.pump(0, 44); }];
-  all['music:title:full'] = [130, (e) => { e.music.play('title', 0); e.music.pump(0, 130); }];
   // Everything at once with every slider at the top: the limiter has to hold.
   all.worst = [14, (e) => {
     e.mix.volumes(loudVolumes, 0);
@@ -150,13 +165,15 @@ function catalogue(): Record<string, [number, Setup]> {
   return all;
 }
 
+/** Whole tracks, by bare name: seconds to play. */
+const FULL: Partial<Record<TrackId, number>> = { title: 130, game: 90, escape: 136, surface: 56, blackout: 44 };
 const kept = new Map<string, AudioBuffer>();
 async function get(name: string): Promise<AudioBuffer> {
   let b = kept.get(name);
   if (!b) {
-    const c = catalogue()[name];
-    if (!c) throw new Error(`No sound called ${name}`);
-    b = await render(...c);
+    const c = catalogue()[name], whole = FULL[name as TrackId];
+    if (!c && !whole) throw new Error(`No sound called ${name}`);
+    b = c ? await render(...c) : (await perform(name as TrackId, whole!)).buffer;
     kept.set(name, b);
   }
   return b;
@@ -167,8 +184,8 @@ async function renderAll(only?: string): Promise<Record<string, Report>> {
   return out;
 }
 /** Loudness over time, one number per `step` seconds. */
-async function curve(name: string, step = 1): Promise<number[]> {
-  const b = await get(name), k = [weigh(b.getChannelData(0)), weigh(b.getChannelData(1))];
+async function curve(name: string, step = 1, laptop = false): Promise<number[]> {
+  const b = await get(name), k = [0, 1].map((c) => weigh(laptop ? small(b.getChannelData(c)) : b.getChannelData(c)));
   return [...windows(k, step)].map((v) => Math.round((-0.691 + 10 * Math.log10(Math.max(1e-12, v))) * 10) / 10);
 }
 
@@ -212,7 +229,17 @@ async function draw(names: string[], w = 340, h = 190): Promise<number> {
   }
   return names.length;
 }
-Object.assign(window, { renderAll, curve, draw });
+/** Three minutes of busy play: running, doors, drones changing their minds, alarms coming and going. */
+const busy = (e: Engine, t: number): void => {
+  const beat = Math.round(t / (128 * 40 / RATE)), mood = (['patrol', 'suspicious', 'search', 'chase', 'return'] as const)[Math.floor(t / 5) % 5]!;
+  if (beat % 3 === 0) e.sfx.play('stepRun', t);
+  if (beat % 47 === 0) e.sfx.play((['door', 'doorClose', 'moodChase', 'moodSearch', 'zoneUp', 'zoneDown', 'boltLand', 'machine'] as const)[Math.floor(beat / 47) % 8]!, t, { pan: 0.4 });
+  e.hum.set(Math.floor(t / 9) % 2, t);
+  e.alarm.set(mood === 'chase', t);
+  e.music.setMood(mood === 'chase' ? 'chase' : mood === 'patrol' ? 'calm' : 'suspicion', t);
+  e.drones.update([0, 1, 2].filter((i) => Math.floor(t / 13) % 3 !== i).map((i) => ({ ...drone(i ? 'porter' : 'orderly', mood, 0.6), id: `d${i}` })), t);
+};
+Object.assign(window, { renderAll, curve, draw, soak });
 
 // ------------------------------------------------------------ listening
 

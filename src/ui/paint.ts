@@ -211,6 +211,16 @@ export class Paint {
     spare.push(c);
     return this;
   }
+  /** Paints once onto its own canvas, for scenery that never changes. Draw it back with `stamp`. */
+  bake(w: number, h: number, draw: () => void): HTMLCanvasElement {
+    const main = this.ctx, c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    this.ctx = c.getContext('2d')!;
+    this.ctx.imageSmoothingEnabled = false;
+    draw();
+    this.ctx = main;
+    return c;
+  }
+  stamp(c: HTMLCanvasElement, x: number, y: number): this { this.ctx.drawImage(c, Math.round(x), Math.round(y)); return this; }
   /** Limits drawing to a rectangle. */
   clip(x: number, y: number, w: number, h: number, draw: () => void): this {
     this.ctx.save();

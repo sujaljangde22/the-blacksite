@@ -1,10 +1,9 @@
 // Viewer for environment art. ?page=sample|room|decor|objects  &id=lab  &x= &y= (camera, in tiles)  &z= (camera zoom)  &dark=1
 import * as Phaser from 'phaser';
-import type { ObjState, RoomDef, RoomId, ZoneId } from '../src/core/types';
+import type { ObjState, RoomDef, RoomId, RoomObject, ZoneId } from '../src/core/types';
 import { TILE, VIEW_H, VIEW_W } from '../src/core/types';
 import { bakeEnvironment } from '../src/art/tiles';
 import { RoomView } from '../src/entities/RoomView';
-import { emptyRoom, sampleRoom } from './tiles-rooms';
 import { DECOR } from '../src/core/types';
 import type { DecorKey } from '../src/core/types';
 import { DECOR_SPRITES } from '../src/art/decor';
@@ -18,6 +17,7 @@ const rooms = import.meta.glob<Record<string, unknown>>('../src/content/rooms/*.
 async function load(): Promise<RoomDef> {
   if (page === 'sample') return sampleRoom(id);
   if (page === 'decor') return emptyRoom(id);
+  if (page === 'objects') return objectRoom(id);
   const file = rooms[`../src/content/rooms/${id}.ts`];
   if (!file) throw new Error(`No room file for ${id}`);
   const found = Object.values(await file()).find((v): v is RoomDef => !!v && typeof v === 'object' && 'grid' in v);
@@ -76,6 +76,89 @@ class Viewer extends Phaser.Scene {
     if (oid.includes(':')) Object.assign(s, { powered: f.includes('p'), active: f.includes('a'), used: f.includes('u'), locked: f.includes('l'), occupied: f.includes('h'), focus: f.includes('f') });
     return s;
   }
+}
+
+// ------------------------------------------------------------------ made-up rooms for looking at things
+
+const FLOORS: Record<RoomId, [string, string, string]> = { lab: ['_', '.', ','], storage: ['.', ',', '~'], security: ['.', '_', ':'], reactor: ['.', ':', ','], lift: [',', '.', ':'] };
+const ZONE: Record<RoomId, ZoneId> = { lab: 'ward', storage: 'bay', security: 'check', reactor: 'pump', lift: 'lobby' };
+
+/** One screen of architecture with every wall case: alcove, pillar, step, side door, thick and thin walls. */
+function sampleRoom(id: RoomId): RoomDef {
+  const [a, b, c] = FLOORS[id];
+  const grid = [
+    '##############################  ',
+    '##############################  ',
+    '##############################  ',
+    '#AAAAAAAAAAAAA###AAAAAAAAAAAA#  ',
+    '#AAAAAAAAAAAAA###AAAAAAAAAAAA#  ',
+    '#AAAAAAAAAAAAA###AAAAAAAAAAAA#  ',
+    '#AAAAAAAAAAAAA###BBBBBBBBBBBB#  ',
+    '#AAAAAAAAAAAAAAAABBBBBBBBBBBB#  ',
+    '#AAAAAAAAAAAAAAAABBBBBBBBBBBB#  ',
+    '#AAAAAAAAAAAAA###BBBB###BBBBB#  ',
+    '####AA###########BBBB###BBBBB#  ',
+    '####AA###########BBBB###BBBBB#  ',
+    '####AA###########BBBBBBBBBBBB#  ',
+    '#CCCCCCCCCCCCC###BBBBBBBBBBBB#  ',
+    '#CCCCCCCCCCCCC################  ',
+    '#CCCCCCCCCCCCC################  ',
+    '##############################  ',
+    '##############################  ',
+  ].map((r) => r.replaceAll('A', a).replaceAll('B', b).replaceAll('C', c));
+  return { id, name: id, grid, zones: [{ zone: ZONE[id], x: 0, y: 0, w: 32, h: 18 }], spawns: {}, objects: [], decor: [], drones: [], cameras: [], lights: [] };
+}
+
+/** One big plain floor to lay sprites out on. */
+function emptyRoom(id: RoomId, w = 30, h = 60): RoomDef {
+  const f = FLOORS[id][1], grid = Array.from({ length: h }, (_, y) => (y < 3 || y === h - 1 ? '#'.repeat(w) : `#${f.repeat(w - 2)}#`));
+  return { id, name: id, grid, zones: [{ zone: ZONE[id], x: 0, y: 0, w, h }], spawns: {}, objects: [], decor: [], drones: [], cameras: [], lights: [] };
+}
+
+/**
+ * Every object in every state that matters. The part of an id after ':' sets the state shown by the viewer:
+ * o50 open 50%, p powered, a active, u used, l locked, h occupied, f focused, ~ opens and closes for ever.
+ */
+function objectRoom(id: RoomId): RoomDef {
+  const f = FLOORS[id][1], w = 60, h = 44, z = ZONE[id];
+  const rows = Array.from({ length: h }, (_, y) => (y < 4 || y === h - 1 || y >= 13 && y < 16 || y >= 25 && y < 28 ? '#'.repeat(w) : `#${f.repeat(w - 2)}#`));
+  // Two walls that run away from us, for side doors.
+  for (let y = 28; y < h - 1; y++) rows[y] = `${rows[y].slice(0, 9)}##${rows[y].slice(11, 20)}###${rows[y].slice(23)}`;
+  const o: RoomObject[] = [];
+  let n = 0;
+  const id2 = (s: string): string => `${++n}:${s}`;
+  const across = (x: number, y: number, s: string, extra: object = {}): void => { o.push({ kind: 'door', id: id2(s), x, y, w: 2, h: 3, axis: 'h', zone: z, ...extra }); };
+  ['', 'p', 'po50', 'po100h', 'p~'].forEach((s, i) => across(2 + i * 5, 1, s));
+  across(27, 1, 'pl', { card: 'card1' }); across(32, 1, 'p', { card: 'card2' }); across(37, 1, 'pl', { code: 'log03', keypadSide: 's' });
+  ['', 'o50', 'o100', '~'].forEach((s, i) => across(42 + i * 4, 1, s, { zone: null }));
+  let x = 2;
+  const at = (y: number, step: number, make: (x: number) => RoomObject): void => { o.push(make(x)); x += step; void y; };
+  for (const s of ['p', '', 'pu', 'pf']) at(5, 3, (q) => ({ kind: 'panel', id: id2(s), x: q, y: 5, group: 'lab' }));
+  for (const t of ['laser', 'grid', 'pump'] as const) for (const s of ['', 'pa', 'pu']) at(5, 2, (q) => ({ kind: 'terminal', id: id2(s), x: q, y: 5, terminal: t, zone: z }));
+  for (const s of ['', 'pa', 'pu']) at(5, 2, (q) => ({ kind: 'switch', id: id2(s), x: q, y: 5, action: 'crane', zone: z }));
+  for (const s of ['p', 'pu']) at(5, 2, (q) => ({ kind: 'switch', id: id2(s), x: q, y: 5, action: 'valve1', zone: null }));
+  for (const s of ['', 'p', 'pa', 'pu']) at(5, 3, (q) => ({ kind: 'switch', id: id2(s), x: q, y: 5, action: 'reactor', zone: z }));
+  x = 2;
+  for (const s of ['', 'p', 'pa', 'pu']) at(10, 2, (q) => ({ kind: 'switch', id: id2(s), x: q, y: 10, action: 'liftCall', zone: z }));
+  for (const s of ['', 'p', 'pa']) { at(10, 3, (q) => ({ kind: 'machine', id: id2(s), x: q, y: 9, w: 2, h: 2, zone: z, style: 'centrifuge' })); at(10, 5, (q) => ({ kind: 'machine', id: id2(s), x: q, y: 10, w: 4, h: 1, zone: z, style: 'conveyor' })); at(10, 2, (q) => ({ kind: 'machine', id: id2(s), x: q, y: 10, w: 1, h: 1, zone: z, style: 'printer' })); at(10, 2, (q) => ({ kind: 'machine', id: id2(s), x: q, y: 10, w: 1, h: 1, zone: z, style: 'steam' })); }
+  at(10, 2, (q) => ({ kind: 'bin', id: id2(''), x: q, y: 10 }));
+  // Second hall: pickups, logs, hiding places, ducts, hatches, rubbish, secret wall
+  x = 2;
+  for (const item of ['card1', 'card2', 'wedge', 'fuse', 'bolts'] as const) at(17, 2, (q) => ({ kind: 'pickup', id: id2(''), x: q, y: 18, item }));
+  for (const s of ['', 'u', 'f']) at(17, 2, (q) => ({ kind: 'log', id: id2(s), x: q, y: 18, log: 'log01' }));
+  for (const s of ['', 'h', 'f']) at(17, 2, (q) => ({ kind: 'hide', id: id2(s), x: q, y: 17, style: 'locker' }));
+  for (const s of ['', 'h', 'f']) at(17, 3, (q) => ({ kind: 'hide', id: id2(s), x: q, y: 18, style: 'gurney' }));
+  for (const s of ['', 'o100u', 'f']) at(17, 2, (q) => ({ kind: 'hatch', id: id2(s), x: q, y: 18, to: { room: 'lab', spawn: '' } }));
+  for (const style of ['glass', 'scrap', 'ice'] as const) at(17, 4, (q) => ({ kind: 'debris', id: id2(''), x: q, y: 18, w: 3, h: 2, style }));
+  o.push({ kind: 'duct', id: id2('a'), x: 3, y: 15, to: { room: 'lab', duct: '' }, fanZone: z, face: 's' }, { kind: 'duct', id: id2(''), x: 6, y: 15, to: { room: 'lab', duct: '' }, fanZone: z, face: 's' }, { kind: 'duct', id: id2('f'), x: 0, y: 18, to: { room: 'lab', duct: '' }, fanZone: z, face: 'e' });
+  ['', 'o40', 'o100', '~'].forEach((s, i) => o.push({ kind: 'maglock', id: id2(s), x: 24 + i * 5, y: 13, w: 2, h: 3, axis: 'h', zones: [z], insideDir: 'n' }));
+  o.push({ kind: 'container', id: id2(''), x: 24, y: 22, w: 4, h: 2 }, { kind: 'container', id: id2('~'), x: 31, y: 22, w: 4, h: 2 }, { kind: 'laser', id: id2('a'), x: 40, y: 28, w: 4, h: 3, axis: 'v', zone: z }, { kind: 'laser', id: id2(''), x: 46, y: 28, w: 4, h: 3, axis: 'v', zone: z }, { kind: 'laser', id: id2('a'), x: 52, y: 32, w: 4, h: 2, axis: 'h', zone: z });
+  ['', 'p', 'pu', 'puo50', 'puo100', 'pu~'].forEach((s, i) => o.push({ kind: 'lift', id: id2(s), x: 3 + i * 7, y: 25, w: 4, h: 3 }));
+  // Side doors
+  const along = (x: number, y: number, w: number, s: string, extra: object = {}): void => { o.push({ kind: 'door', id: id2(s), x, y, w, h: 2, axis: 'v', zone: z, ...extra }); };
+  along(9, 31, 2, ''); along(9, 36, 2, 'pl', { card: 'card1' }); along(9, 40, 2, 'po50h', { card: 'card1' });
+  along(20, 31, 3, '', { zone: null }); along(20, 36, 3, 'o50', { zone: null }); along(20, 40, 3, 'p~');
+  return { id, name: id, grid: rows, zones: [{ zone: z, x: 0, y: 0, w, h }], spawns: {}, objects: o, decor: [], drones: [], cameras: [], lights: [] };
 }
 
 const room = await load();

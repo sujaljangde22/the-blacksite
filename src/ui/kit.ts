@@ -25,6 +25,20 @@ export const actionKey = (s: Settings, a: Action): string => keyLabel(s.keys[a][
 interface Hot { id: string; x: number; y: number; w: number; h: number; click?: (px: number, py: number) => void; enter?: () => void; drag?: (px: number, py: number) => void }
 
 /** A scene that repaints one sheet every frame and turns keys and mouse into plain calls. */
+/**
+ * Open screens, topmost last. Keys go to the top one only, so one Esc never closes two things.
+ * This listens on the window itself: Phaser skips any key whose browser action was already cancelled,
+ * and play cancels Tab, Space and the arrows.
+ */
+const open: Screen[] = [];
+let listening = false;
+/** Called when the first screen opens, so it runs after the game's own key listener. The other way round, the Esc that closes Pause would open it again. */
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  window.addEventListener('keydown', (e) => { open[open.length - 1]?.keydown(e); });
+}
+
 export abstract class Screen extends Phaser.Scene {
   protected p!: Paint;
   protected app!: AppApi;
@@ -37,21 +51,19 @@ export abstract class Screen extends Phaser.Scene {
   protected mouse = { x: -1, y: -1 };
   private hots: Hot[] = [];
   private held: Hot | null = null;
-  private openedAt = 0;
-  private seen = new WeakSet<Event>();
 
   create(data: unknown): void {
     bakeFonts(this);
     this.app = this.registry.get('app') as AppApi;
     this.ui = this.registry.get('ui') as UiGame;
     this.t = 0; this.over = null; this.hots = []; this.held = null;
-    this.openedAt = performance.now();
     this.p = new Paint(this);
-    this.input.keyboard?.on('keydown', this.keydown, this);
+    listen();
+    open.push(this);
     this.input.on('pointermove', this.moved, this);
     this.input.on('pointerdown', this.pressed, this);
     this.input.on('pointerup', () => { this.held = null; });
-    this.events.once('shutdown', () => { this.input.setDefaultCursor('default'); this.closed(); });
+    this.events.once('shutdown', () => { open.splice(open.indexOf(this), 1); this.input.setDefaultCursor('default'); this.closed(); });
     this.open((data ?? {}) as never);
     this.frame(0);
   }
@@ -79,10 +91,8 @@ export abstract class Screen extends Phaser.Scene {
   /** Marks an area as clickable for this frame. Later areas sit on top of earlier ones. */
   hot(id: string, x: number, y: number, w: number, h: number, o: Pick<Hot, 'click' | 'enter' | 'drag'>): void { this.hots.push({ id, x, y, w, h, ...o }); }
 
-  private keydown(e: KeyboardEvent): void {
-    // Phaser can hand over the same press twice, or one made before this screen existed.
-    if (this.seen.has(e) || e.timeStamp < this.openedAt) return;
-    this.seen.add(e);
+  /** Called by the window listener above, for the topmost screen. */
+  keydown(e: KeyboardEvent): void {
     if (!e.ctrlKey && !e.metaKey && (e.code === 'Tab' || e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.key === "'" || e.key === '/')) e.preventDefault();
     if (this.raw(e)) return;
     const k = readPress(e.code, this.app.settings);

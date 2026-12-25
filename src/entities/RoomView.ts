@@ -6,7 +6,8 @@ import { DECOR_SPRITES, JOINED, type DecorSprite } from '../art/decor';
 import { Px, hash } from '../art/env-px';
 import type { RoomMap } from '../art/env-map';
 import { castShadow, shadowOf } from '../art/env-shadow';
-import { ENV, bakeEnvironment, paintRoom } from '../art/tiles';
+import { makeObject, type ObjView, type Stage } from '../art/env-objviews';
+import { ENV, bakeEnvironment, paintRoom, paintUncut } from '../art/tiles';
 
 interface LiveDecor { img: Phaser.GameObjects.Image; sprite: DecorSprite; zone: ZoneId | null; offset: number }
 
@@ -15,6 +16,11 @@ export class RoomView implements RoomViewApi {
   private readonly textures: string[] = [];
   private readonly live: LiveDecor[] = [];
   private readonly map: RoomMap;
+  private readonly objects: { id: string; view: ObjView }[] = [];
+  /** The switch that restarts the reactor, if it is in this room. */
+  private readonly starter: string | null;
+  /** Four corner marks around whatever E would act on. */
+  private readonly corners: Phaser.GameObjects.Image[];
 
   constructor(private readonly scene: Phaser.Scene, private readonly room: RoomDef) {
     bakeEnvironment(scene);
@@ -22,6 +28,15 @@ export class RoomView implements RoomViewApi {
     this.map = art.map;
     const shadow = new Px(art.floor.w, art.floor.h);
     for (const d of room.decor) this.placeDecor(d, shadow);
+    this.starter = room.objects.find((o) => o.kind === 'switch' && o.action === 'reactor')?.id ?? null;
+    const stage: Stage = {
+      room, map: this.map, floor: art.floor, face: art.face, shadow,
+      uncut: () => paintUncut(room),
+      add: (frame, x, y, depth) => this.keep(scene.add.image(x, y, ENV, frame).setOrigin(0).setDepth(depth)),
+      own: (name, frames, x, y, depth) => this.own(name, frames, x, y, depth),
+    };
+    for (const o of room.objects) { const view = makeObject(stage, o); if (view) this.objects.push({ id: o.id, view }); }
+    this.corners = [0, 1, 2, 3].map((i) => this.keep(scene.add.image(0, 0, ENV, 'focus').setOrigin(0).setDepth(DEPTH.fx).setFlip((i & 1) === 1, i > 1).setVisible(false)));
     this.layer('floor', art.floor, DEPTH.floor);
     this.layer('face', art.face, DEPTH.wallFace);
     this.layer('shadow', shadow, DEPTH.contactShadow);
@@ -33,6 +48,17 @@ export class RoomView implements RoomViewApi {
     px.toTexture(this.scene, key);
     this.textures.push(key);
     this.parts.push(this.scene.add.image(0, 0, key).setOrigin(0).setDepth(depth));
+  }
+
+  private keep<T extends Phaser.GameObjects.GameObject>(g: T): T { this.parts.push(g); return g; }
+  /** Pictures that only this room needs, side by side in one texture. */
+  private own(name: string, frames: Px[], x: number, y: number, depth: number): Phaser.GameObjects.Image {
+    const { w, h } = frames[0], key = `room-${this.room.id}-obj-${name}`, sheet = new Px(w * frames.length, h);
+    frames.forEach((f, i) => sheet.blit(f, i * w, 0));
+    sheet.toTexture(this.scene, key);
+    frames.forEach((_, i) => this.scene.textures.get(key).add(String(i), 0, i * w, 0, w, h));
+    this.textures.push(key);
+    return this.keep(this.scene.add.image(x, y, key, '0').setOrigin(0).setDepth(depth));
   }
 
   private placeDecor(d: DecorPlace, shadow: Px): void {
@@ -61,11 +87,23 @@ export class RoomView implements RoomViewApi {
   }
 
   update(f: RoomFrame): void {
+    const restarted = this.starter !== null && f.obj(this.starter).used;
     for (const l of this.live) {
-      const on = l.zone ? f.zones[l.zone] : false;
-      const name = on ? l.sprite.live[Math.floor(f.time * l.sprite.fps + l.offset) % l.sprite.live.length] : l.sprite.still;
+      const on = l.zone ? f.zones[l.zone] : false, frames = restarted && l.sprite.hot.length ? l.sprite.hot : l.sprite.live;
+      const name = on || frames === l.sprite.hot ? frames[Math.floor(f.time * l.sprite.fps + l.offset) % frames.length] : l.sprite.still;
       if (l.img.frame.name !== name) l.img.setFrame(name);
     }
+    let focus: ObjView | null = null;
+    for (const { id, view } of this.objects) {
+      const s = f.obj(id);
+      view.update(s, f);
+      if (s.focus) focus = view;
+    }
+    const b = focus?.box, out = Math.floor(f.time * 2.5) % 2;
+    this.corners.forEach((c, i) => {
+      c.setVisible(!!b);
+      if (b) c.setPosition(i & 1 ? b.x + b.w - 2 + out : b.x - 3 - out, i > 1 ? b.y + b.h - 2 + out : b.y - 3 - out);
+    });
   }
   destroy(): void {
     for (const p of this.parts) p.destroy();

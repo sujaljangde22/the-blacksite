@@ -8,9 +8,9 @@ export function pad(v: Voice, notes: readonly number[], o: { a: number; h: numbe
   notes.forEach((n, i) => {
     const side = notes.length > 1 ? (i / (notes.length - 1)) * 2 - 1 : 0, late = i * 0.05;
     const p = v.pan(side * wide * (i % 2 ? -1 : 1), lp);
-    v.tone({ at: late, f: note(n), wave: 'soft', a: o.a, h: o.h, d: o.d, g: each, into: p });
-    v.tone({ at: late, f: note(n), wave: 'sawtooth', detune: 6 + i * 1.5, a: o.a * 1.2, h: o.h * 0.9, d: o.d, g: each * 0.24, into: p });
-    v.tone({ at: late, f: note(n), wave: 'sawtooth', detune: -7 - i, a: o.a * 1.1, h: o.h * 0.9, d: o.d, g: each * 0.24, into: p });
+    v.tone({ at: late, f: note(n), wave: 'soft', a: o.a, h: o.h, d: o.d, g: each, into: p, even: true });
+    v.tone({ at: late, f: note(n), wave: 'sawtooth', detune: 6 + i * 1.5, a: o.a * 1.2, h: o.h * 0.9, d: o.d, g: each * 0.24, into: p, even: true });
+    v.tone({ at: late, f: note(n), wave: 'sawtooth', detune: -7 - i, a: o.a * 1.1, h: o.h * 0.9, d: o.d, g: each * 0.24, into: p, even: true });
   });
 }
 
@@ -40,16 +40,16 @@ export function bowed(v: Voice, n: number, g: number, o: { at?: number; a?: numb
 
 /** The pulse as something felt more than heard: one slow breath of the keynote. */
 export function breathe(v: Voice, g: number, len = 4, n = 0): void {
-  v.tone({ f: note(n), a: len * 0.42, d: len * 0.62, g });
-  v.tone({ f: note(n + 12) * 1.002, wave: 'soft', a: len * 0.45, d: len * 0.5, g: g * 0.42 });
-  v.tone({ f: note(n + 19), a: len * 0.5, d: len * 0.42, g: g * 0.12 });
+  v.tone({ f: note(n), a: len * 0.48, d: len * 0.52, g, even: true });
+  v.tone({ f: note(n + 12) * 1.002, wave: 'soft', a: len * 0.48, d: len * 0.5, g: g * 0.55, even: true });
+  v.tone({ f: note(n + 19), a: len * 0.5, d: len * 0.46, g: g * 0.24, even: true });
 }
 
 /** Skin and floorboards. */
 export function drum(v: Voice, f: number, d: number, g: number, snap = 0.3): void {
-  v.tone({ f: f * 2.4, to: f, glide: 0.05, a: 0.0015, d, g });
-  v.tone({ f: f * 4.1, to: f * 2.2, glide: 0.035, wave: 'triangle', a: 0.0015, d: d * 0.4, g: g * 0.36 });
-  v.noise({ src: 'pink', type: 'lowpass', f: 1900, to: 300, glide: 0.05, a: 0.001, d: 0.07, g: g * snap });
+  v.tone({ f: f * 2.4, to: f, glide: 0.05, a: 0.0015, d, g: g * 0.62 });
+  v.tone({ f: f * 4.1, to: f * 2.2, glide: 0.035, wave: 'triangle', a: 0.0015, d: d * 0.6, g: g * 0.55 });
+  v.noise({ src: 'pink', type: 'lowpass', f: 2600, to: 420, glide: 0.06, a: 0.001, d: 0.1, g: g * snap * 2.6 });
 }
 /** A pipe struck with something small. */
 export function tick(v: Voice, f: number, g: number, d = 0.05): void {
@@ -60,8 +60,8 @@ export function tick(v: Voice, f: number, g: number, d = 0.05): void {
 export function pluck(v: Voice, n: number, g: number, bright: number, d = 0.24): void {
   const lp = v.filter('lowpass', bright, 2.2, { to: Math.max(90, bright * 0.28), glide: d * 0.7 });
   v.tone({ f: note(n), wave: 'sawtooth', a: 0.003, h: 0.02, d, g: g * 0.6, into: lp });
-  v.tone({ f: note(n + 12), wave: 'square', detune: 5, a: 0.003, h: 0.01, d: d * 0.8, g: g * 0.24, into: lp });
-  v.tone({ f: note(n), a: 0.003, h: 0.02, d, g: g * 0.5 });
+  v.tone({ f: note(n + 12), wave: 'square', detune: 5, a: 0.003, h: 0.02, d: d * 0.9, g: g * 0.36, into: lp });
+  v.tone({ f: note(n), a: 0.003, h: 0.02, d, g: g * 0.24 });
 }
 /** Massed strings shaking at the bow tip. */
 export function shiver(v: Voice, notes: readonly number[], o: { rate: number; a: number; h: number; d: number; g: number; bright: number }): void {

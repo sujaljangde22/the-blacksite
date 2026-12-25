@@ -25,3 +25,9 @@ export function paintRoom(room: RoomDef): RoomArt {
   const map = new RoomMap(room);
   return { map, floor: paintFloors(map), ...paintWalls(map) };
 }
+
+/** The same walls with every secret door closed over, as one picture. */
+export function paintUncut(room: RoomDef): Px {
+  const { face, top } = paintWalls(new RoomMap({ ...room, objects: room.objects.filter((o) => o.kind !== 'maglock') }));
+  return face.blit(top, 0, 0);
+}

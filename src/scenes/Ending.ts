@@ -15,12 +15,13 @@ export class Ending extends Screen {
   private formAt = -1;
   private menu!: Menu;
   private stamped = false;
+  private named = false;
 
   constructor() { super('ending'); }
   protected open(d: SceneData['ending']): void {
     this.d = d; this.formAt = -1; this.stamped = false;
-    const named = (this.ui?.state?.logs ?? []).includes('log09');
-    this.reel = d.ending === 'surface' ? surfaceScene() : blackoutScene(named);
+    this.named = (this.ui?.state?.logs ?? []).includes('log09');
+    this.reel = d.ending === 'surface' ? surfaceScene() : blackoutScene(this.named);
     this.menu = new Menu([{ id: 'quit', label: 'Main menu' }], () => { this.sfx('uiSelect'); this.app.toTitle(); }, (id) => this.sfx(id));
   }
   protected raw(e: KeyboardEvent): boolean {
@@ -41,17 +42,20 @@ export class Ending extends Screen {
     if (this.formAt < 0) {
       if (this.t >= this.reel.length) { this.formAt = this.t; this.sfx('uiOpen'); }
       this.reel.draw(p, this.t, dt, (id, o) => this.sfx(id, o), this.app.settings.reducedFlash);
+      // Black bars, so the words always have somewhere quiet to sit.
+      p.rect(0, 0, 480, 22, 'ink').rect(0, 246, 480, 24, 'ink');
       const i = this.reel.lines.filter((l) => this.t >= l.at).length - 1;
       if (i >= 0) this.say(i);
       return;
     }
     this.reel.draw(p, this.t, dt, () => { /* quiet under the form */ }, this.app.settings.reducedFlash);
+    p.rect(0, 0, 480, 22, 'ink').rect(0, 246, 480, 24, 'ink');
     p.dither(0, 0, 480, 270, 'ink', 12 * clamp((this.t - this.formAt) * 3));
     this.form(this.t - this.formAt);
   }
   private say(i: number): void {
     const p = this.p, l = this.reel.lines[i], age = this.t - l.at, left = l.at + l.hold - this.t;
-    p.dissolve(Math.min(clamp(age * 3), clamp(left * 2.5)), () => { p.text(240, this.reel.textY, l.text, 'bone', { align: 'center', edge: 'ink' }); });
+    p.dissolve(Math.min(clamp(age * 3), clamp(left * 2.5)), () => { p.text(240, this.reel.textY, l.text, 'bone', { align: 'center' }); });
   }
 
   private form(a: number): void {
@@ -66,7 +70,7 @@ export class Ending extends Screen {
     p.rect(lx, y + 31, rx - lx, 2, 'ink');
     barcode(p, rx - 40, y + 13, 40, 12, 'ink', 11);
     const rows: [string, string][] = [
-      ['Patient', '11'],
+      ['Patient', this.named ? 'Mara Teale' : '11'],
       ['Left by', d.ending === 'surface' ? 'The lift' : 'The ladder'],
       ['Time taken', clock(d.time)],
       ['Times spotted', String(d.spotted)],

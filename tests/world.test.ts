@@ -215,6 +215,13 @@ describe('awkward moments', () => {
     expect(events.filter((e) => e.type === 'denied')).toHaveLength(1);
     expect(w.player.x).toBeGreaterThan(80);
   });
+  it('runs with nobody in the room, as behind the title', () => {
+    const w = makeWorld();
+    Object.assign(w.player, { hiddenIn: 'title', x: -4000, y: -4000 });
+    run(w, 2);
+    expect(w.objState('door').focus).toBe(false);
+    expect(w.hud().prompt).toBeNull();
+  });
   it('the wrong code does nothing', () => {
     const w = makeWorld({ objects: [{ kind: 'door', id: 'door', x: 15, y: 5, w: 2, h: 2, axis: 'v', zone: 'test', code: 'log03' }] });
     expect(w.tryCode('door', '0000')).toBe(false);

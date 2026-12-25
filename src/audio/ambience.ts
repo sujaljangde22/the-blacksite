@@ -16,10 +16,9 @@ export class Hum {
 
     this.tone = k.filter('lowpass', 300, 0.5, breathe);
     mix.pulse.connect(k.gain(110, this.tone.frequency));
-    const left = k.pan(-0.35, this.tone), right = k.pan(0.35, this.tone);
     // Two supplies a hair apart, so the hum turns over slowly instead of standing still.
-    k.osc('mains', 50, k.gain(0.5, left)).start(t);
-    k.osc('mains', 50.07, k.gain(0.5, right)).start(t);
+    k.osc('mains', 50, k.gain(0.75, k.pan(-0.25, this.tone))).start(t);
+    k.osc('mains', 50.04, k.gain(0.2, k.pan(0.8, this.tone))).start(t);
 
     // Tubes: the top of the buzz, flickering with slow noise.
     const tubes = k.gain(0.05, breathe);

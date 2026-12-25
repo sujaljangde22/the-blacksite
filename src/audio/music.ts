@@ -24,7 +24,7 @@ export interface Beat {
 }
 export interface Part { name: string; level?: number; /** Starts silent and waits for the mood. */ waits?: boolean; write(b: Beat): void }
 
-interface Layer { part: Part; dry: GainNode; wet: GainNode; next: number; first: boolean; on: boolean }
+interface Layer { part: Part; dry: GainNode; wet: GainNode; next: number; first: boolean; on: boolean; /** Still written until here while it fades away. */ offAt: number }
 interface Track { id: TrackId; start: number; dry: GainNode; wet: GainNode; layers: Layer[]; endAt: number }
 
 export class Music {
@@ -53,7 +53,7 @@ export class Music {
       id, start: t, dry, wet, endAt: Infinity,
       layers: SCORE[id].map((part) => {
         const level = part.level ?? 1, v = part.waits ? 0 : 1;
-        return { part, dry: k.gain(v, k.gain(level, dry)), wet: k.gain(v, k.gain(level, wet)), next: 0, first: true, on: !part.waits };
+        return { part, dry: k.gain(v, k.gain(level, dry)), wet: k.gain(v, k.gain(level, wet)), next: 0, first: true, on: !part.waits, offAt: -1 };
       }),
     };
     this.layers(t);
@@ -74,7 +74,7 @@ export class Music {
         l.first = true;
         // From the next step, but never over notes already written before it was last switched off.
         l.next = Math.max(l.next, Math.ceil((t - this.track!.start) / STEP + 0.05));
-      }
+      } else l.offAt = t + 3;
       for (const g of [l.dry, l.wet]) ease(g.gain, on ? 1 : 0, t, on ? 0.12 : 0.8);
     }
   }
@@ -84,7 +84,7 @@ export class Music {
     const tr = this.track, k = this.mix.kit;
     if (!tr) return;
     for (const l of tr.layers) {
-      if (!l.on) continue;
+      const stop = l.on ? until : Math.min(until, l.offAt);
       const play: Play = (t, wet, make) => {
         const voice = new Voice(k, t);
         voice.out.connect(l.dry);
@@ -94,7 +94,7 @@ export class Music {
         voice.finish();
         this.ringing.push({ voice, send });
       };
-      for (; tr.start + l.next * STEP < until; l.next++) {
+      for (; tr.start + l.next * STEP < stop; l.next++) {
         const t = tr.start + l.next * STEP;
         // After a long stall, drop what was missed instead of playing it all at once.
         if (t < now - 0.05) continue;

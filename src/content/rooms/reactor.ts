@@ -125,15 +125,17 @@ export const reactor: RoomDef = {
     { key: 'bench', x: 46, y: 30 }, { key: 'chair', x: 46, y: 28 }, { key: 'papers', x: 48, y: 28 }, { key: 'plant', x: 50, y: 30 },
   ],
   drones: [
-    // Round the four big pumps.
-    { id: 'orderly-pump-1', type: 'orderly', zone: 'pump', route: [[19, 10], [28, 10], [28, 22], [19, 22]] },
-    // The gallery and the east strip, past the terminal and the core door.
-    { id: 'orderly-pump-2', type: 'orderly', zone: 'pump', route: [[33, 21], [33, 6], [18, 6]], pingPong: true },
-    // West strip, sump and the middle: the long way round, day or night.
-    { id: 'porter-pump', type: 'porter', zone: 'pump', route: [[23, 28], [23, 23], [27, 23], [27, 11], [15, 11], [15, 28]] },
-    { id: 'porter-core', type: 'porter', zone: 'core', pause: 0.2, route: [[54, 17], [52, 21], [48, 23], [43, 21], [41, 17], [43, 12], [48, 10], [52, 12]] },
+    // West strip and middle, over both pairs of bridges. Too hard of hearing to notice the airlock door through the wall.
+    { id: 'orderly-pump-1', type: 'orderly', zone: 'pump', route: [[19, 10], [28, 10], [28, 22], [15, 22], [15, 10]] },
+    // The near end of the gallery, then the east strip past the core door, turning back short of the third valve. It
+    // starts at the gallery end because that is where it wakes when the reactor does, with the player at the core door.
+    { id: 'orderly-pump-2', type: 'orderly', zone: 'pump', pause: 0.3, route: [[28, 6], [33, 6], [33, 19]], pingPong: true },
+    // Round the four big pumps and through the sump, day or night, out of earshot of the airlock door.
+    { id: 'porter-pump', type: 'porter', zone: 'pump', route: [[15, 28], [23, 28], [23, 23], [27, 23], [27, 11], [20, 11], [20, 23], [22, 23], [22, 28]] },
+    // Close round the vessel, so that it does not hear the core door either.
+    { id: 'porter-core', type: 'porter', zone: 'core', pause: 0.2, route: [[54, 17], [52, 21], [48, 23], [44, 21], [43, 17], [44, 12], [48, 10], [52, 12]] },
   ],
-  cameras: [{ id: 'cam-pump', x: 22, y: 3, zone: 'pump', angle: 65, sweep: 110, period: 11 }],
+  cameras: [{ id: 'cam-pump', x: 22, y: 3, zone: 'pump', angle: 110, sweep: 90, period: 9 }],
   lights: [
     { x: 7, y: 16, r: 5, zone: null, tint: 'cold', power: 0.45 },
     { x: 15, y: 16, r: 5, zone: 'pump', tint: 'cold' },

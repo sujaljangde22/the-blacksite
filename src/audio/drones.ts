@@ -85,7 +85,7 @@ class Machine {
 
     if (orderly) {
       // Air cushion: a soft whirr with a hollow fan note inside it.
-      const whirr = k.filter('bandpass', 560, 1.3, k.gain(1.5, chop));
+      const whirr = k.filter('bandpass', 560, 1.3, k.gain(1.25, chop));
       run(k.noise('pink', whirr));
       glide(whirr.frequency, (f) => 560 * f.speed);
       const skirt = k.filter('bandpass', 2700, 0.7, k.gain(0.26, chop));
@@ -144,7 +144,7 @@ class Machine {
     if (this.nextCall > t + 0.12) return;
     const [a, b, apart, every, loud, bite] = feel.call;
     const orderly = this.type === 'orderly', at = Math.max(this.nextCall, t + 0.01);
-    const g = this.voiceGain.gain, f = this.voice.frequency, peak = loud * (orderly ? 0.75 : 0.62);
+    const g = this.voiceGain.gain, f = this.voice.frequency, peak = loud * (orderly ? 1.15 : 0.62);
     this.voiceMod.gain.setTargetAtTime(bite * (orderly ? 150 : 40), at, 0.05);
     if (orderly) {
       const rise = 0.02 + 0.1 * (1 - bite);

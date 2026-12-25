@@ -67,7 +67,8 @@ class PlayerView {
     const once = (anim: PlayerAnim, fps: number, start = 0) => `${anim}/${dir}/${clamp(start + Math.floor(this.actTime * fps), 0, PLAYER_ANIMS[anim] - 1)}`;
 
     if (p.act === 'caught') {
-      frame = once('caught', 9);
+      // Quick enough to reach the last frame before the card cuts in, a quarter of a second after the grab.
+      frame = once('caught', 17);
       this.hide = null;
     } else if (this.hide) {
       const h = this.hide, k = clamp(h.t / (h.leaving ? HIDE_OUT : HIDE_IN), 0, 1), into = h.leaving ? 1 - k : k;
@@ -80,6 +81,7 @@ class PlayerView {
       visible = false;
       frame = `hide/${dir}/3`;
     } else if (p.act === 'crawl') {
+      dir = this.towardsDuct(p) ?? dir;
       this.phase += moved > 0.05 ? moved / 16 : dt * 1.6;
       frame = `crawl/${dir}/${Math.floor(this.phase * 4) % 4}`;
       if (dir === 'e' || dir === 'w') shadow = 'crawl';
@@ -119,6 +121,17 @@ class PlayerView {
     this.drawAim(p, rx, ry, time);
   }
 
+  /** The player may have been facing anywhere when they knelt down, so take the way in from the nearest duct. */
+  private towardsDuct(p: PlayerSim): Dir | null {
+    let best: Dir | null = null, near = TILE * 2.5;
+    for (const o of this.room.objects) {
+      if (o.kind !== 'duct') continue;
+      const d = Math.hypot((o.x + 0.5) * TILE - p.x, (o.y + 0.5) * TILE - p.y);
+      if (d < near) { near = d; best = ({ n: 's', s: 'n', e: 'w', w: 'e' } as const)[o.face]; }
+    }
+    return best;
+  }
+
   /** The simulation only says that the player is hidden, so the climb in and out is staged here. */
   private trackHiding(p: PlayerSim, moved: number, dt: number): void {
     if (p.hiddenIn !== this.hidden) {
@@ -145,7 +158,7 @@ class PlayerView {
       for (let i = 0; i < n; i++) {
         // The dots travel towards the landing point.
         const t = (i + ((time * 2.4) % 1)) / n;
-        if (t < 0.06 || t > 0.97) continue;
+        if (t < 0.14 || t > 0.97) continue;
         const dot = (this.dots[used] ??= bit(this.scene, 'aim/dot', MARKS));
         dot.setVisible(true).setFrame((i + Math.floor(time * 2.4)) % 2 ? 'aim/speck' : 'aim/dot')
           .setPosition(Math.round(x0 + dx * t), Math.round(y0 + dy * t - Math.sin(t * Math.PI) * rise));
@@ -169,7 +182,7 @@ function bit(scene: Phaser.Scene, frame: string, depth: number): Img {
 interface Kind { hover: number; rest: number; arms: boolean; glyphUp: number; sway: number }
 const KIND: Record<DroneSim['type'], Kind> = {
   orderly: { hover: 9, rest: 5, arms: true, glyphUp: 17, sway: 1.3 },
-  porter: { hover: 5, rest: 4, arms: false, glyphUp: 19, sway: 0.8 },
+  porter: { hover: 5, rest: 4, arms: false, glyphUp: 25, sway: 0.8 },
 };
 const LANDED: Lean = 6, CHARGE: Lean = 5, LEVEL: Lean = 2;
 

@@ -22,8 +22,10 @@ uniform vec3 uPalette[${NAMES.length}];
 uniform vec2 uCam;      // world pixel at the top left of the screen
 uniform vec2 uOrigin;   // world pixel at the top left of the light maps
 uniform vec2 uRoom;     // room size in pixels
-uniform float uTime;
-uniform float uCalm;    // 1 = reduced flashing
+uniform float uAlarm;   // 1 while an alarm runs: red is then the beacons
+uniform sampler2D uActor;
+uniform vec4 uBody;     // the player's picture in the world: x, y, w, h (w = 0: none)
+uniform vec4 uBodyUv;   // and where it is in its texture: u0, v0, u1, v1
 
 /** How much of each step is spent on its dithered border. */
 const float SPREAD = 0.34;
@@ -58,6 +60,15 @@ vec3 edge(float mood, float bright) {
   return bright > 0.5 ? hi : lo;
 }
 
+/** Is this pixel the player, and not something standing in front of them? */
+bool isPlayer(vec2 w, vec3 src) {
+  vec2 at = (w - uBody.xy + 0.5) / max(uBody.zw, 1.0);
+  if (uBody.z < 1.0 || at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) return false;
+  vec4 body = texture2D(uActor, mix(uBodyUv.xy, uBodyUv.zw, at));
+  vec3 d = abs(body.rgb - src);
+  return body.a > 0.5 && d.r + d.g + d.b < 0.02;
+}
+
 void main() {
   vec2 p = floor(outTexCoord * VIEW);
   p.y = VIEW.y - 1.0 - p.y;
@@ -78,8 +89,13 @@ void main() {
   bool isFloor = s.a > 0.9, isFace = s.a > 0.6 && s.a < 0.75, isBlock = s.a > 0.35 && s.a < 0.5;
 
   vec4 L = texture2D(uLight, (from - uOrigin + 0.5) / MAP) * 2.0;
-  float teal = cones(from).a * 2.0;
-  float total = L.r + L.g + L.b + L.a + teal;
+  vec4 there = cones(from);
+  float teal = there.a * 2.0;
+  float total = L.r + L.g + L.b + teal;
+  // Beacons colour a place without lighting it: shadow stays shadow during an alarm, as it does for the simulation.
+  total = uAlarm > 0.5 ? max(total, min(total + L.a, 0.28)) : total + L.a;
+  // The glow around the player and the drones shows what is there, but never makes a place look lit.
+  if (there.b < 0.2) total = max(total, min(there.b * 5.0, 0.3));
   float d1 = bayer(w), d2 = bayer(w.yx + vec2(1.0, 2.0));
   float level = clamp(floor(stepOf(total * s.b) + (tidy(d1) - 0.5) * SPREAD), 0.0, 5.0);
 
@@ -90,15 +106,17 @@ void main() {
   float pickAt = tidy(d2) * (W.r + W.g + W.b + W.a + Wt);
   float tint = pickAt < W.r ? 0.0 : pickAt < W.r + W.g ? 1.0 : pickAt < W.r + W.g + W.b ? 2.0 : pickAt < W.r + W.g + W.b + W.a ? 3.0 : 4.0;
   if (total < 0.02) tint = 0.0;
+  // Alarm light is a deep red that only burns bright close to the beacon, so a red cone still stands out in it.
+  if (tint > 2.5 && tint < 3.5) level = min(level, L.a + (d1 - 0.5) * 0.2 > 0.62 ? 4.0 : 3.0);
 
   // Detection cones. On a wall they only spill a little way up from where they meet it.
   vec2 at = from;
   float up = 0.0;
   if (isFace) { up = floor((from.y - w.y - 2.0) / 1.4 + 0.5); at.y = from.y - floor(up * 0.4); }
   vec4 C = cones(at);
-  float mood = C.b > 0.1 ? 2.0 : C.g > 0.1 ? 1.0 : 0.0;
+  float mood = C.b > 0.2 ? 2.0 : C.g > 0.1 ? 1.0 : 0.0;
   float v = coneIn(C, mood);
-  if (v > 0.1 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
+  if (v > 0.2 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
     bool inner = v > 0.6;
     bool band = inner ? v > 0.85 : v > 0.4;
     float tone = 5.0 + mood;
@@ -115,8 +133,14 @@ void main() {
     } else {
       if (d1 < (band ? 0.82 : 0.5)) { tint = tone; level = clamp(level, 1.0, band ? 4.0 : 3.0); }
       // Light and dark dots in turn: one of them stands out on any floor.
-      if (low < 0.1) { gl_FragColor = vec4(edge(mood, mod(w.x + w.y, 2.0)), 1.0); return; }
+      if (low < 0.2) { gl_FragColor = vec4(edge(mood, mod(w.x + w.y, 2.0)), 1.0); return; }
     }
+  }
+
+  // The player never sinks into the dark: only the figure is lifted, the floor around it stays unlit.
+  if (level < 4.0 && isPlayer(w, src)) {
+    if (level < 3.0) { tint = 0.0; level = colour == ${NAMES.indexOf('iron2')}.0 ? 3.0 : 4.0; } // iron2 is their hair in the dark
+    else level = 4.0;
   }
 
   // Screens, status lights and sparks give off their own light.
@@ -134,7 +158,10 @@ export class LightPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipelin
   cones: Tex | null = null;
   surface: Tex | null = null;
   table: Tex | null = null;
-  originX = 0; originY = 0; roomW = 1; roomH = 1; time = 0; calm = false;
+  /** The player's picture this frame, or null while they are out of sight. */
+  body: Phaser.GameObjects.Image | null = null;
+  alarm = false;
+  originX = 0; originY = 0; roomW = 1; roomH = 1;
 
   constructor(game: Phaser.Game) { super({ game, name: LightPipeline.KEY, fragShader: FRAG }); }
 
@@ -147,8 +174,14 @@ export class LightPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipelin
       this.set2f('uCam', Math.floor(cam.scrollX), Math.floor(cam.scrollY));
       this.set2f('uOrigin', this.originX, this.originY);
       this.set2f('uRoom', this.roomW, this.roomH);
-      this.set1f('uTime', this.time);
-      this.set1f('uCalm', this.calm ? 1 : 0);
+      this.set1f('uAlarm', this.alarm ? 1 : 0);
+      const b = this.body, f = b?.frame, actor = f?.glTexture;
+      this.set1i('uActor', actor ? 5 : 4);
+      if (b && f && actor) {
+        this.set4f('uBody', Math.round(b.x - b.displayOriginX), Math.round(b.y - b.displayOriginY), f.width, f.height);
+        this.set4f('uBodyUv', f.u0, f.v0, f.u1, f.v1);
+        this.bindTexture(actor, 5);
+      } else this.set4f('uBody', 0, 0, 0, 0);
       this.bindTexture(this.light, 1); this.bindTexture(this.cones, 2); this.bindTexture(this.surface, 3); this.bindTexture(this.table, 4);
       this.gl.activeTexture(this.gl.TEXTURE0);
     }

@@ -587,8 +587,9 @@ export class World {
     this.focus = null;
     if (this.actLeft > 0 || p.aim) return;
     if (p.hiddenIn) {
-      const obj = this.room.objects.find((o) => o.id === p.hiddenIn)!;
-      this.focus = { obj, text: 'Get out', ok: true, act: () => this.leaveHiding() };
+      const obj = this.room.objects.find((o) => o.id === p.hiddenIn);
+      // Behind the title the player is out of the room altogether.
+      if (obj) this.focus = { obj, text: 'Get out', ok: true, act: () => this.leaveHiding() };
       return;
     }
     const v = DIR_VEC[p.dir];
@@ -817,7 +818,7 @@ export class World {
     const saved = this.state.boards[t];
     const turns = saved && saved.length === board.start.length ? saved : [...board.start];
     const flag = ({ laser: 'laser', grid: 'linked', pump: 'primed' } as const)[t];
-    return { terminal: t, title: { laser: 'Corridor lasers', grid: 'Site power grid', pump: 'Pump priming' }[t], board, turns, solved: this.has(flag) || isSolved(board, turns) };
+    return { terminal: t, title: { laser: 'Lasers', grid: 'Power grid', pump: 'Pumps' }[t], board, turns, solved: this.has(flag) || isSolved(board, turns) };
   }
   turnTile(objId: string, i: number): void {
     const t = this.terminal(objId), kind = t.board.kinds[i];

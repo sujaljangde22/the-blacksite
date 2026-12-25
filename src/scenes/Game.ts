@@ -33,8 +33,9 @@ export class Game extends Phaser.Scene implements UiGame {
   private keys!: Keys;
   private mode: GameStart['mode'] = 'new';
   private views: { room: RoomView; actors: ActorsView; light: LightView; fx: Fx } | null = null;
-  private overlay: Overlay | null = null;
-  private busy = false;
+  overlay: Overlay | null = null;
+  /** True while a shutter or the grab is playing. */
+  busy = false;
   private camX = 0;
   private camY = 0;
   private hints = new Set<string>();

@@ -110,13 +110,14 @@ function pump(p: Px, f: number): void {
   for (let y = 24; y < 40; y++) for (let x = 2; x < 26; x++) if (p.has(x, y) && noise(x, y, 4, 88) > 0.76) p.set(x, y, bayer(x, y, 8) ? 'amber1' : 'amber0');
 }
 function coolantTank(p: Px, f: number): void {
+  for (const x of [4, 25]) p.rect(x, 38, 5, 11, 'iron1').vl(x, 38, 11, 'iron3').hl(x - 1, 48, 7, 'iron0');
   drum(p, 2, 4, 30, 10, 38, STEEL);
   for (const y of [14, 29]) for (let i = 0; i < 30; i++) { const s = Math.round(4 * Math.sqrt(Math.max(0, 1 - ((i - 14.5) / 15) ** 2))); p.set(2 + i, y + s, 'frost').set(2 + i, y + 1 + s, 'steel').set(2 + i, y + 2 + s, 'haze'); if (i % 6 === 3) p.set(2 + i, y + 1 + s, 'bone'); }
   p.oval(5, 5, 24, 7, 'haze').oval(12, 4, 10, 5, 'iron2').hl(13, 4, 8, 'bone').rect(15, 0, 4, 6, 'iron3').vl(18, 0, 6, 'iron1').hl(13, 0, 8, 'red1').hl(13, 1, 8, 'red0');
   p.rect(13, 21, 5, 12, 'black').frame(13, 21, 5, 12, 'iron3').rect(14, 25 + (f >= 0 ? f % 2 : 3), 3, 8 - (f >= 0 ? f % 2 : 3), f >= 0 ? 'cyan' : 'teal0').hl(14, 25 + (f >= 0 ? f % 2 : 3), 3, f >= 0 ? 'glow' : 'teal1');
   p.rect(20, 23, 8, 6, 'bone').frame(20, 23, 8, 6, 'iron3').line(22, 27, 24, 24, 'teal1').hl(23, 26, 4, 'teal1');
   for (let y = 36; y < 47; y++) for (let x = 2; x < 32; x++) if (p.has(x, y)) { const n = noise(x, y, 4, 89) + (y - 36) * 0.05; if (n > 0.86) p.set(x, y, 'bone'); else if (n > 0.68 && bayer(x, y, 9)) p.set(x, y, 'frost'); }
-  p.rect(3, 45, 5, 4, 'iron1').rect(26, 45, 5, 4, 'iron1').vl(3, 45, 4, 'iron2').vl(26, 45, 4, 'iron2').rect(29, 32, 4, 5, 'iron2').hl(29, 32, 4, 'bone').vl(32, 33, 12, 'iron2').vl(33, 33, 12, 'iron0');
+  p.rect(29, 32, 4, 5, 'iron2').hl(29, 32, 4, 'bone').vl(32, 33, 12, 'iron2').vl(33, 33, 12, 'iron0');
 }
 function railing(p: Px, mask: number): void { // 16 wide, 26 tall
   const post = (x: number): void => { p.vl(x, 4, 20, 'skin2').vl(x + 1, 4, 20, 'amber1').vl(x + 2, 5, 19, 'amber0').hl(x - 1, 23, 5, 'iron1').hl(x - 1, 24, 5, 'black').hl(x, 3, 3, 'bone'); };
@@ -227,7 +228,7 @@ export function securityDecor(add: AddDecor): void {
   for (let m = 0; m < 16; m++) add('railing', sprite(16, 26, (p) => railing(p, m), false));
   for (let m = 0; m < 16; m++) add('coolantChannel', sprite(16, 16, (p) => coolantChannel(p, m, 0), false), { on: [0, 1, 2, 3].map((f) => sprite(16, 16, (p) => coolantChannel(p, m, f), false)), fps: 5 });
   for (const v of [0, 1]) add('pipeStack', sprite(18, 53, (p) => { const t = new Px(16, 52); pipeStack(t, v); p.blit(t, 1, 1); }));
-  add('coreVessel', sprite(104, 120, (p) => coreVessel(p, -1, false)), { on: Array.from({ length: 8 }, (_, f) => sprite(104, 120, (p) => coreVessel(p, f, false))), fps: 8 });
+  add('coreVessel', sprite(104, 120, (p) => coreVessel(p, -1, false)), { on: Array.from({ length: 8 }, (_, f) => sprite(104, 120, (p) => coreVessel(p, f, false))), hot: Array.from({ length: 8 }, (_, f) => sprite(104, 120, (p) => coreVessel(p, f, true))), fps: 8 });
   for (const v of [0, 1]) add('pillar', sprite(18, 48, (p) => pillar(p, v)));
   add('bench', sprite(34, 19, bench));
   for (const v of [0, 1]) add('trolley', sprite(34, 26, (p) => trolley(p, v)));

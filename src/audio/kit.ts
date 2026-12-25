@@ -37,7 +37,7 @@ const SPEC: Record<'soft' | 'reed' | 'mains', number[]> = {
   soft: [1, 0.32, 0.12, 0.045, 0.02],
   reed: [1, 0.62, 0.7, 0.34, 0.4, 0.18, 0.2, 0.09, 0.08, 0.04],
   //      50   100 150   200   250   300   350   400   450  500   550   600
-  mains: [0.5, 1, 0.3, 0.62, 0.12, 0.42, 0.08, 0.26, 0.05, 0.14, 0.03, 0.09],
+  mains: [0.34, 1, 0.26, 0.78, 0.13, 0.56, 0.1, 0.4, 0.07, 0.25, 0.04, 0.17, 0.02, 0.1],
 };
 
 function wave(ctx: BaseAudioContext, amps: number[]): PeriodicWave {
@@ -213,7 +213,7 @@ function link(n: AudioNode, into: AudioNode | AudioParam): void {
   if (into instanceof AudioParam) n.connect(into); else n.connect(into);
 }
 
-interface Shape { /** Seconds after the voice starts. */ at?: number; /** Attack, hold, decay to silence. */ a?: number; h?: number; d: number; g: number; into?: AudioNode }
+interface Shape { /** Seconds after the voice starts. */ at?: number; /** Attack, hold, decay to silence. */ a?: number; h?: number; d: number; g: number; into?: AudioNode; /** Fade out in a straight line, so overlapping chords hand over without a hole. */ even?: boolean }
 export interface ToneOpts extends Shape { f: number; to?: number; glide?: number; wave?: WaveKind; detune?: number }
 export interface NoiseOpts extends Shape { f: number; to?: number; glide?: number; q?: number; type?: BiquadFilterType; src?: NoiseKind; speed?: number }
 export interface FmOpts extends Shape { f: number; to?: number; glide?: number; ratio: number; index: number; indexTo?: number }
@@ -240,7 +240,7 @@ export class Voice {
     p.setValueAtTime(0, from);
     p.linearRampToValueAtTime(s.g, from + a);
     if (h > 0) p.setValueAtTime(s.g, from + a + h);
-    p.exponentialRampToValueAtTime(s.g * 0.001, from + a + h + s.d);
+    if (!s.even) p.exponentialRampToValueAtTime(s.g * 0.001, from + a + h + s.d);
     const till = from + a + h + s.d + 0.008;
     p.linearRampToValueAtTime(0, till);
     this.end = Math.max(this.end, till + 0.01);

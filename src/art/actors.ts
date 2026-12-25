@@ -618,7 +618,7 @@ function lens(eye: Eye, u: number, v: number): ColorName | null {
       return r > 4.3 ? null : Math.abs(v) < 0.95 && Math.abs(u) < 3.7 ? (Math.abs(u - shift) < 1.3 ? 'amber3' : 'amber2') : Math.abs(v) < 1.9 ? 'ink' : v > 0 ? 'iron3' : 'iron2';
     case 'hard': case 'hard2': {
       const s = Math.max(Math.abs(u), Math.abs(v));
-      return r > 4.9 ? null : r > 4.1 ? 'ink' : r > 2.9 ? (eye === 'hard' ? 'red2' : 'red3') : s < 1.1 ? 'white' : 'ink';
+      return r > 4.9 ? null : r > 4.1 ? 'ink' : r > 2.9 ? (eye === 'hard' ? 'red3' : 'red2') : s < 1.1 ? 'white' : 'ink';
     }
   }
 }
@@ -655,7 +655,7 @@ function porterLamp(eye: Eye, u: number, v: number): ColorName {
     case 'dim': return Math.abs(v) < 0.8 ? 'teal1' : 'ink';
     case 'round': return Math.hypot(u, v) < 1.2 ? 'glow' : Math.hypot(u, v) < 2.4 ? 'cyan' : 'ink';
     case 'slit': case 'slitL': case 'slitR': return Math.abs(v) < 1.05 ? (Math.abs(u - shift) < 1 ? 'amber3' : 'amber2') : 'iron0';
-    case 'hard': case 'hard2': return Math.max(Math.abs(u), Math.abs(v)) < 0.95 ? 'white' : Math.abs(u) < 1.9 && Math.abs(v) < 1.4 ? 'ink' : eye === 'hard' ? 'red2' : 'red3';
+    case 'hard': case 'hard2': return Math.max(Math.abs(u), Math.abs(v)) < 0.95 ? 'white' : Math.abs(u) < 1.9 && Math.abs(v) < 1.4 ? 'ink' : eye === 'hard' ? 'red3' : 'red2';
   }
 }
 
@@ -799,8 +799,8 @@ export function boltFrame(turn: number): Px {
   const px = new Px(9, 9), a = (turn / BOLT_TURNS) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
   const at = (f: number, s: number): Pt => [Math.round(4 + f * c - s * q), Math.round(4 + f * q + s * c)];
   for (const f of [0, 1, 2]) px.put(...at(f, 0), f === 1 ? 'iron3' : 'iron2');
-  for (const v of [-1, 0, 1]) px.put(...at(-1, v), 'iron3');
-  px.put(...at(-1, c >= 0 ? -1 : 1), 'bone');
+  for (const v of [-1, 0, 1]) px.put(...at(-1, v), 'bone');
+  px.put(...at(-1, c >= 0 ? -1 : 1), 'white');
   px.outline();
   return px;
 }
@@ -822,8 +822,9 @@ export const SHADOWS = {
 } as const;
 export type ShadowName = keyof typeof SHADOWS;
 
+// The light pass dims most colours but leaves glow, amber3 and red3 alone, so every mark is built on those.
 /** Marks above a drone share one family: an eye that rests, narrows, looks about, and locks on. */
-const GAUGE = ['...CCCCC...', '.CC.....CC.', 'C.........C', 'C.........C', '.CC.....CC.', '...CCCCC...'];
+const GAUGE = ['...GGGGG...', '.GG.....GG.', 'G.........G', 'G.........G', '.GG.....GG.', '...GGGGG...'];
 const FILL_ROWS: readonly Pt[] = [[3, 5], [1, 9], [1, 9], [3, 5]];
 const fillEye = (px: Px, x: number, y: number, level: number, top: ColorName, body: ColorName) => {
   // Rows 1 to 4 of the outline hold the fill, lowest first.
@@ -840,21 +841,24 @@ export function glyphFrame(kind: 'gauge' | 'wary' | 'seek' | 'lock', i: number):
   const px = new Px(GLYPH_W, GLYPH_H);
   if (kind === 'gauge') {
     px.stamp(GAUGE, 3, 6);
-    fillEye(px, 3, 6, i, 'amber2', 'amber2');
+    fillEye(px, 3, 6, i, 'amber3', 'amber3');
   } else if (kind === 'wary') {
-    // a raised brow over a lowered lid. The lid brightens from left to right as the drone grows surer.
-    px.stamp(['.........YY', '......YYY..', '..YYYY.....'], 3, 2);
-    px.stamp(['aaaaaaaaaaa', 'A..kYYYk..A', '.A.kYYYk.A.', '..AAkkkAA..', '....AAA....'], 3, 7);
-    px.stamp(['Y'.repeat(Math.round((11 * i) / 4))], 3, 7);
+    // the same eye under a heavy lid that slants straight across it. The lid brightens from left to right as the drone grows surer.
+    px.stamp(['...........', 'AkkkkkkkkkA', 'AkkkAYYkkkA', '.AAkAYYkAA.', '...AAAAA...'], 3, 7);
+    for (let x = 0; x < 13; x++) {
+      const y = 5 + Math.floor(x / 4), c: ColorName = x < Math.round((13 * i) / 4) ? 'amber3' : 'amber1';
+      px.put(2 + x, y, c); px.put(2 + x, y + 1, c);
+      for (let k = 7; k < y; k++) px.clear(2 + x, k);
+    }
   } else if (kind === 'seek') {
     // an open eye glancing side to side between two brackets
     px.stamp(['YY...........YY', 'Y.............Y', '...............', '...............', '...............', '...............', '...............', 'Y.............Y', 'YY...........YY'], 1, 3);
-    px.stamp(GAUGE.map((r) => r.replaceAll('C', 'A')), 3, 5);
-    px.stamp(['YYY', 'YkY', 'YkY', 'YYY'], [4, 7, 10, 7][i], 6);
+    px.stamp(GAUGE.map((r) => r.replaceAll('G', 'Y')), 3, 5);
+    px.stamp(['AAA', 'AYA', 'AYA', 'AAA'], [4, 7, 10, 7][i], 6);
   } else {
     // locked on: a hard diamond with a square pupil, closing in
     px.stamp([
-      '......R......', '.....RRR.....', '....RRRRR....', '..PRRkkkRRP..', 'PPRRRkWkRRRPP', '..PRRkkkRRP..', '....RRRRR....', '.....RRR.....', '......R......',
+      '......P......', '.....PPP.....', '....PPRPP....', '..PPRkkkRPP..', 'PPPRRkPkRRPPP', '..PPRkkkRPP..', '....PPRPP....', '.....PPP.....', '......P......',
     ], 2, 3);
     if (i === 1) { px.stamp(['P', 'P'], 8, 1); px.stamp(['P', 'P'], 8, 12); }
   }

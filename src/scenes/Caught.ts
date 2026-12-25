@@ -7,7 +7,8 @@ import { grain, Paint, textWidth } from '../ui/paint';
 
 const WORD = 'CONTAINED';
 const SLAM = 0.13;
-const HOLD = 1.22;
+/** With the grab before it and the curtain after it, the whole interruption stays under 1.6 seconds. */
+const HOLD = 0.9;
 
 export class Caught extends Screen {
   private by = '';
@@ -16,7 +17,7 @@ export class Caught extends Screen {
   private sent = false;
   constructor() { super('caught'); }
   protected open(d: SceneData['caught']): void { this.by = d.by; this.zone = d.zone; this.hit = false; this.sent = false; }
-  protected press(): void { if (this.t > 0.6) this.back(); }
+  protected press(): void { if (this.t > 0.4) this.back(); }
   protected clickAway(): void { this.press(); }
   private back(): void { if (this.sent) return; this.sent = true; this.ui.restartCheckpoint(); }
 

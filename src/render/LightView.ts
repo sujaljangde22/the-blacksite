@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import type { LightFrame, LightViewApi } from '../contracts';
 import type { Settings } from '../core/settings';
+import { ACTOR_TEX } from '../art/actors';
 import { castFan, type SightGrid } from '../core/sight';
 import { DECOR, TILE, type DroneMood, type LightDef, type RoomDef, type ZoneId } from '../core/types';
 import { colormapPixels, NAMES, STEPS, TINTS } from './colormap';
@@ -51,10 +52,11 @@ export class LightView implements LightViewApi {
   private frame: LightFrame | null = null;
   private version = -1;
   private gridSeen: SightGrid | null = null;
+  private body: Phaser.GameObjects.Image | null = null;
   /** Processor time spent drawing light in the last frame, in milliseconds. */
   last = 0;
 
-  constructor(scene: Phaser.Scene, private readonly room: RoomDef, private readonly settings: Settings) {
+  constructor(private readonly scene: Phaser.Scene, private readonly room: RoomDef, private readonly settings: Settings) {
     this.camera = scene.cameras.main;
     this.renderer = scene.sys.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
     const gl = this.renderer.gl;
@@ -71,7 +73,7 @@ export class LightView implements LightViewApi {
     this.pipeline = (Array.isArray(got) ? got[got.length - 1] : got) as LightPipeline;
     Object.assign(this.pipeline, {
       light: this.buffer.light, cones: this.buffer.cones, surface: this.surfaceTex, table: this.tableTex,
-      roomW: this.surface.w, roomH: this.surface.h, calm: settings.reducedFlash,
+      roomW: this.surface.w, roomH: this.surface.h,
     });
 
     this.fixtures = this.placeFixtures();
@@ -113,8 +115,6 @@ export class LightView implements LightViewApi {
 
   update(f: LightFrame): void {
     this.frame = f;
-    this.pipeline.time = f.time;
-    this.pipeline.calm = this.settings.reducedFlash;
     if (f.gridVersion !== this.version || f.grid !== this.gridSeen) {
       this.version = f.gridVersion; this.gridSeen = f.grid;
       for (const l of this.fixtures) l.ring = castFan(this.through(f.grid, l), l.x, l.y, 0, FULL, l.r);
@@ -140,6 +140,18 @@ export class LightView implements LightViewApi {
     gl.bindTexture(gl.TEXTURE_2D, before);
   }
 
+  /** The player's picture, found by its texture. Without one (a menu, a test page) nothing is lifted. */
+  private findBody(): Phaser.GameObjects.Image | null {
+    if (!this.body?.scene) {
+      const mine = (o: Phaser.GameObjects.GameObject): boolean => {
+        const key = (o as Phaser.GameObjects.Image).texture?.key;
+        return key === ACTOR_TEX.player || key === ACTOR_TEX.playerDark;
+      };
+      this.body = (this.scene.children.list.find(mine) as Phaser.GameObjects.Image | undefined) ?? null;
+    }
+    return this.body?.visible ? this.body : null;
+  }
+
   /** 0..1+ how strongly a fixture burns right now. */
   private burn(l: Fixture, f: LightFrame): number {
     const zone = l.def.zone;
@@ -162,7 +174,7 @@ export class LightView implements LightViewApi {
     if (l.def.flicker) {
       const slot = Math.floor(f.time * (calm ? 0.7 : 11)), roll = hash(slot * 7.3 + l.index * 13.7);
       const bad = hash(Math.floor(f.time * 0.55) + l.index * 3.1) > 0.45;
-      if (bad && roll > 0.55) v *= calm ? 0.85 : 0.35 + roll * 0.4;
+      if (bad && roll > 0.55) v *= calm ? 0.9 : 0.5 + roll * 0.35; // brief and shallow: the simulation counts this lamp as steady
     }
     return v;
   }
@@ -173,13 +185,14 @@ export class LightView implements LightViewApi {
     const began = performance.now();
     const cam = this.camera, p = this.pipeline, b = this.buffer;
     p.originX = Math.floor(cam.scrollX) - MARGIN; p.originY = Math.floor(cam.scrollY) - MARGIN;
+    p.body = this.findBody(); p.alarm = f.alarm !== null;
     const x0 = p.originX, y0 = p.originY, x1 = x0 + cam.width + MARGIN * 2, y1 = y0 + cam.height + MARGIN * 2;
     const seen = (x: number, y: number, r: number): boolean => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
 
     b.reset();
     const lamps: [Shape, Lamp][] = [];
     const lamp = (o: Partial<Lamp> & { x: number; y: number; r: number }): Lamp =>
-      ({ power: [0, 0, 0, 0], teal: 0, blades: 0, phase: 0, duty: 0.5, between: 0.1, flat: false, ...o });
+      ({ power: [0, 0, 0, 0], teal: 0, glow: 0, blades: 0, phase: 0, duty: 0.5, between: 0.1, flat: false, ...o });
 
     // Even light per zone. It follows the fixtures, so a zone fills up as they come on.
     const share = new Map<ZoneId, [number, number]>();
@@ -196,7 +209,7 @@ export class LightView implements LightViewApi {
         const n = share.get(z);
         const on = n ? n[0] / n[1] : f.zones[z] ? 1 : 0;
         cold += (ROOM_GLOW - DARK_GLOW) * Math.min(1, on);
-        if (f.alarm === z) red = this.settings.reducedFlash ? 0.09 + 0.05 * Math.sin(f.time * 2) : 0.07 + 0.07 * Math.max(0, Math.sin(f.time * 5.2));
+        if (f.alarm === z) red = this.settings.reducedFlash ? 0.15 + 0.03 * Math.sin(f.time * 1.6) : 0.07 + 0.07 * Math.max(0, Math.sin(f.time * 5.2));
       }
       lamps.push([b.rect(s.x * TILE, s.y * TILE, s.w * TILE, s.h * TILE), lamp({ x: 0, y: 0, r: 0, power: [cold, 0, 0, red] })]);
     }
@@ -216,17 +229,17 @@ export class LightView implements LightViewApi {
       }
       if (alarmed) {
         lamps.push([shape, lamp(this.settings.reducedFlash
-          ? { x: l.x, y: l.y, r: l.r, power: [0, 0, 0, 0.3 + 0.12 * Math.sin(f.time * 2)] }
+          ? { x: l.x, y: l.y, r: l.r * 0.55, power: [0, 0, 0, 0.75 + 0.15 * Math.sin(f.time * 1.6)], flat: true }
           : { x: l.x, y: l.y, r: l.r, power: [0, 0, 0, 0.85], blades: 2, phase: (f.time * 3.4) % FULL, duty: 0.3, between: 0.12 })]);
       }
     });
 
     const me = f.player;
-    lamps.push([b.ring(me.x, me.y, castFan(f.grid, me.x, me.y, 0, FULL, EYES.radius)), lamp({ x: me.x, y: me.y, r: EYES.radius, power: [EYES.power, 0, 0, 0], flat: true })]);
+    lamps.push([b.ring(me.x, me.y, castFan(f.grid, me.x, me.y, 0, FULL, EYES.radius)), lamp({ x: me.x, y: me.y, r: EYES.radius, glow: EYES.power, flat: true })]);
     for (const d of f.drones) {
       if (d.awake <= 0 || !seen(d.x, d.y, 26)) continue;
       const strike = d.awake < 1 ? (hash(Math.floor(f.time * 14)) > 0.5 ? d.awake : d.awake * 0.4) : 1;
-      lamps.push([b.ring(d.x, d.y, castFan(f.grid, d.x, d.y, 0, FULL, 26, 15)), lamp({ x: d.x, y: d.y, r: 26, power: [0.3 * strike, 0, 0, 0], flat: true })]);
+      lamps.push([b.ring(d.x, d.y, castFan(f.grid, d.x, d.y, 0, FULL, 26, 15)), lamp({ x: d.x, y: d.y, r: 26, glow: 0.3 * strike, flat: true })]);
     }
 
     interface Cone { outer: Shape; inner: Shape; x: number; y: number; mood: DroneMood }
@@ -258,6 +271,6 @@ export class LightView implements LightViewApi {
     if (this.camera.postPipelines?.includes(this.pipeline)) this.camera.removePostPipeline(this.pipeline);
     this.renderer.deleteTexture(this.surfaceTex);
     this.renderer.deleteTexture(this.tableTex);
-    this.frame = null;
+    this.frame = null; this.body = null; this.pipeline.body = null;
   }
 }

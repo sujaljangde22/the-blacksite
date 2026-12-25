@@ -23,6 +23,7 @@ export class Hud extends Phaser.Scene {
   private prompt: HudView['prompt'] = null;
   private promptAge = 0;
   private carried = 0;
+  private heldFor = 0;
   private bolts = 0;
   private boltFlash = 0;
   private drawn = '';
@@ -56,7 +57,9 @@ export class Hud extends Phaser.Scene {
     this.toasts = this.toasts.filter((q) => q.t < TOAST_FOR[q.kind]);
     if (v.prompt?.text !== this.prompt?.text) this.promptAge = 0;
     this.prompt = v.prompt; this.promptAge += dt;
-    this.carried = Math.max(v.noise, this.carried - 100 * dt);
+    // A step is over in an instant, so its mark stays up long enough to read before it fades.
+    if (v.noise >= this.carried) { this.carried = v.noise; this.heldFor = 0.3; }
+    else if ((this.heldFor -= dt) < 0) this.carried = Math.max(v.noise, this.carried - 140 * dt);
     if (this.bolts >= 0 && v.bolts !== this.bolts) this.boltFlash = 0.35;
     this.bolts = v.bolts; this.boltFlash = Math.max(0, this.boltFlash - dt);
 
@@ -145,18 +148,18 @@ export class Hud extends Phaser.Scene {
       // Two hard slivers of the light it stands in.
       p.line(x - 1, base - 13, x + 1, base - 17, 'frost').line(x + 17, base - 13, x + 15, base - 17, 'frost');
     } else {
-      pool('coal', 0);
-      figure(p, x + 4, base - 15, v.move, 'steel', 'ink');
+      pool('slate', 0);
+      p.dither(x, base - 1, 17, 3, 'ink', 8);
+      figure(p, x + 4, base - 15, v.move, 'haze', 'ink');
     }
     p.text(x + 24, base - 4, v.hidden ? 'Hidden' : v.lit ? 'In light' : 'In the dark', v.hidden ? 'haze' : v.lit ? 'white' : 'mist', { edge: 'ink' });
     const tiles = this.carried / 16;
     for (let i = 0; i < ARCS; i++) {
-      const ax = x + 24 + i * 6, r = 2 + i, cy = base - 11;
-      const f = tiles - i;
-      const c: ColorName = f > 0.75 ? 'white' : f > 0.2 ? 'mist' : 'slate';
-      for (const [dx, col] of [[-1, 'ink'], [1, 'ink'], [0, c]] as [number, ColorName][]) {
-        p.rect(ax + 1 + dx, cy - r + 1, 1, 2 * r - 1, col).px(ax + dx, cy - r, col).px(ax + dx, cy + r, col);
-      }
+      const ax = x + 25 + i * 7, r = 2 + i, cy = base - 12, f = tiles - i;
+      const on = f > 0.2, c: ColorName = f > 0.75 ? 'white' : on ? 'mist' : 'steel';
+      const arc = (dx: number, dy: number, col: ColorName) => p.rect(ax + 1 + dx, cy - r + 1 + dy, on ? 2 : 1, 2 * r - 1, col).rect(ax + dx, cy - r + dy, on ? 2 : 1, 1, col).rect(ax + dx, cy + r + dy, on ? 2 : 1, 1, col);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) arc(dx, dy, 'ink');
+      arc(0, 0, c);
     }
   }
 

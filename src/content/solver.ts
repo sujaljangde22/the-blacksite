@@ -24,8 +24,8 @@ const WEDGE_AT = 22, WEDGE_MASK = 15 << WEDGE_AT;
 const FROZEN = 2 ** 26;
 const VALVE_MASK = VALVES[0] | VALVES[1] | VALVES[2];
 const zoneBit = (z: ZoneId) => bit(ZONE_IDS.indexOf(z));
-const low = (c: number) => c % FROZEN;
-const frozenOf = (c: number) => Math.floor(c / FROZEN);
+const low = (c: number) => (c < FROZEN ? c : c % FROZEN);
+const frozenOf = (c: number) => (c < FROZEN ? 0 : Math.floor(c / FROZEN));
 
 const ITEM_BITS: Record<Exclude<ItemId, 'wedge'>, number> = { card1: CARD1, card2: CARD2, fuse: FUSE };
 const FLAG_BITS: [Flag, number][] = [['crane', CRANE], ['laser', LASER], ['linked', LINKED], ['hatch', HATCH], ['primed', PRIMED], ['restarted', RESTARTED]];
@@ -36,8 +36,9 @@ interface Region {
   room: RoomId; name: string;
   /** Stands for a room that is not built yet. */
   outside: boolean;
-  /** Ids of everything the player can use from here. */
+  /** Ids of everything the player can use from here, and a tile to do it from. */
   uses: string[];
+  stand: Map<string, [number, number]>;
 }
 interface Link {
   id: string; from: number; to: number;
@@ -50,14 +51,14 @@ interface Link {
 type Act = (c: number) => number;
 interface Use { id: string; region: number; act: Act }
 
-/** A powered door so close to a panel that it can be left standing open by cutting its power within three seconds. */
-interface Near { id: string; zone: number; card: number; /** Another room: walking on through it is a jump there. */ jump: number; slot: number }
+/** A door to another room, so close to a panel that the player can cut its power while it stands open and still walk out. */
+interface Near { id: string; zone: number; card: number; to: number }
 
 interface Site {
   regions: Region[];
   links: Link[];
   uses: Use[];
-  panels: { id: string; region: number; scope: number; near: Near[] }[];
+  panels: { id: string; region: number; scope: number; near: Near[]; /** Powered doors inside this room. A drone in the doorway can hold one open while its power is cut, however far away. */ held: { zone: number; slot: number }[] }[];
   wedgeDoors: { door: DoorObj; a: number; b: number; slot: number }[];
   lift: number;
   liftCall: number;
@@ -65,15 +66,18 @@ interface Site {
   zoneCount: Uint8Array;
 }
 
-/** Remembers a yes/no answer for each combination of the few bits it depends on. */
-function memo(bits: number, wedge: number, frozenBit: number, ask: (c: number) => 0 | 1 | 2): (c: number) => 0 | 1 | 2 {
-  const table = new Map<number, 0 | 1 | 2>();
+/** Remembers the answer for each combination of the few bits it depends on. */
+function memo(mask: number, wedge: number, frozenBit: number, ask: (c: number) => 0 | 1 | 2): (c: number) => 0 | 1 | 2 {
+  const on: number[] = [];
+  for (let m = mask; m; m &= m - 1) on.push(m & -m);
+  const table = new Int8Array(2 << on.length).fill(-1);
   return (c) => {
-    if (frozenBit && frozenOf(c) & frozenBit) return 1;
-    const key = (low(c) & bits) | (wedge && (low(c) & WEDGE_MASK) >> WEDGE_AT === wedge ? 2 ** 30 : 0);
-    let v = table.get(key);
-    if (v === undefined) table.set(key, (v = ask(c)));
-    return v;
+    if (frozenBit && c >= FROZEN && frozenOf(c) & frozenBit) return 1;
+    const b = low(c);
+    let key = wedge && (b & WEDGE_MASK) >> WEDGE_AT === wedge ? 1 : 0;
+    for (const o of on) key = key * 2 + (b & o ? 1 : 0);
+    if (table[key] < 0) table[key] = ask(c);
+    return table[key] as 0 | 1 | 2;
   };
 }
 
@@ -82,7 +86,7 @@ function buildSite(rooms: Rooms): Site {
   const maps = new Map<RoomId, { map: RoomMap; at: Int16Array; gate: Map<number, RoomObject> }>();
   const outside = new Map<RoomId, number>();
   const outsideRegion = (room: RoomId): number => {
-    if (!outside.has(room)) { regions.push({ room, name: `${room} (not built)`, outside: true, uses: [] }); outside.set(room, regions.length - 1); }
+    if (!outside.has(room)) { regions.push({ room, name: `${room} (not built)`, outside: true, uses: [], stand: new Map() }); outside.set(room, regions.length - 1); }
     return outside.get(room)!;
   };
 
@@ -105,7 +109,7 @@ function buildSite(rooms: Rooms): Site {
     for (const seed of wanted) {
       if (at[seed] >= 0 || gate.has(seed)) continue;
       const n = regions.length, stack = [seed];
-      regions.push({ room: room.id, name: '', outside: false, uses: [] });
+      regions.push({ room: room.id, name: '', outside: false, uses: [], stand: new Map() });
       at[seed] = n;
       while (stack.length) {
         const i = stack.pop()!, x = i % map.w, y = Math.floor(i / map.w);
@@ -131,15 +135,18 @@ function buildSite(rooms: Rooms): Site {
   };
   /** Regions from which the game would let the player use this object: feet within reach of its footprint. */
   const usableFrom = (room: RoomId, o: RoomObject): number[] => {
-    const { map, at } = maps.get(room)!, r = footprint(o), found = new Set<number>();
+    const { map, at } = maps.get(room)!, r = footprint(o), found = new Map<number, number>();
     map.each({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, (i, x, y) => {
       if (at[i] < 0) return;
       const x0 = x * TILE + (map.free(x - 1, y) ? 0 : PLAYER.halfW), x1 = (x + 1) * TILE - (map.free(x + 1, y) ? 0 : PLAYER.halfW);
       const y0 = y * TILE + (map.free(x, y - 1) ? 0 : PLAYER.halfH), y1 = (y + 1) * TILE - (map.free(x, y + 1) ? 0 : PLAYER.halfH);
       const dx = Math.max(0, r.x * TILE - x1, x0 - (r.x + r.w) * TILE), dy = Math.max(0, r.y * TILE - y1, y0 - (r.y + r.h) * TILE);
-      if (Math.hypot(dx, dy) <= PLAYER.reach) found.add(at[i]);
+      const d = Math.hypot(dx, dy);
+      if (d > PLAYER.reach || d >= (found.get(at[i]) ?? Infinity)) return;
+      found.set(at[i], d);
+      regions[at[i]].stand.set(o.id, [x, y]);
     });
-    return [...found];
+    return [...found.keys()];
   };
 
   /** What gates.ts needs to know, unpacked. */
@@ -194,11 +201,12 @@ function buildSite(rooms: Rooms): Site {
         for (const from of usableFrom(room.id, o)) link(o.id, from, to, (c) => (fromSecurity || low(c) & HATCH ? 1 : 0), { sets: HATCH, leaves: true });
       } else for (const region of usableFrom(room.id, o)) {
         if (o.kind === 'panel') {
-          const near = doorsNear(map, o).map((d): Near => {
+          const near = doorsNear(map, o).flatMap((d): Near[] => {
             const exit = room.objects.find((e) => e.kind === 'exit' && doorSides(d).some((s) => hits(s, footprint(e))));
-            return { id: d.id, zone: zoneBit(d.zone!), card: d.card && d.card !== 'wedge' ? ITEM_BITS[d.card] : 0, jump: d.crossRoom && exit?.kind === 'exit' ? spawnRegion(exit.to, exit.spawn) : -1, slot: bit(powered.indexOf(d)) };
+            return exit?.kind === 'exit' ? [{ id: d.id, zone: zoneBit(d.zone!), card: d.card && d.card !== 'wedge' ? ITEM_BITS[d.card] : 0, to: spawnRegion(exit.to, exit.spawn) }] : [];
           });
-          panels.push({ id: o.id, region, scope: PANEL_GROUPS[o.group].reduce((n, z) => n | zoneBit(z), 0), near });
+          const held = powered.flatMap((d, k) => (d.crossRoom ? [] : [{ zone: zoneBit(d.zone!), slot: bit(k) }]));
+          panels.push({ id: o.id, region, scope: PANEL_GROUPS[o.group].reduce((n, z) => n | zoneBit(z), 0), near, held });
         }
         const act = actOf(o);
         if (act) uses.push({ id: o.id, region, act });
@@ -210,7 +218,8 @@ function buildSite(rooms: Rooms): Site {
     const zone = zoneBit(w.door.zone!), here = (i + 2) * bit(WEDGE_AT);
     for (const region of [w.a, w.b]) {
       const side: Dir = w.door.axis === 'h' ? (region === w.a ? 'n' : 's') : region === w.a ? 'w' : 'e';
-      uses.push({ id: `wedge in ${w.door.id}`, region, act: (c) => ((low(c) & WEDGE_MASK) >> WEDGE_AT === 1 && (frozenOf(c) & w.slot || doorOpens(w.door, unpack(c), side) === 'yes') ? (low(c) & ~WEDGE_MASK) + here + (frozenOf(c) & ~w.slot) * FROZEN : c) });
+      const opens = memo(zone, 0, w.slot, (c) => (doorOpens(w.door, unpack(c), side) === 'yes' ? 1 : 0));
+      uses.push({ id: `wedge in ${w.door.id}`, region, act: (c) => ((low(c) & WEDGE_MASK) === bit(WEDGE_AT) && opens(c) ? (low(c) & ~WEDGE_MASK) + here + (frozenOf(c) & ~w.slot) * FROZEN : c) });
       uses.push({ id: `wedge out of ${w.door.id}`, region, act: (c) => ((low(c) & WEDGE_MASK) === here ? (low(c) & ~WEDGE_MASK) + bit(WEDGE_AT) + (low(c) & zone ? frozenOf(c) : frozenOf(c) | w.slot) * FROZEN : c) });
     }
   }
@@ -232,9 +241,9 @@ function buildSite(rooms: Rooms): Site {
 }
 const hits = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Powered doors a running player could go through and still reach this panel before they close. */
+/** Doors to other rooms a running player could open and still reach this panel before they close. */
 function doorsNear(map: RoomMap, panel: { x: number; y: number }): DoorObj[] {
-  const far = ((DOOR.autoClose + 0.5) * PLAYER.run) / TILE;
+  const far = (((DOOR.autoClose + 0.5) * PLAYER.run) / TILE) * Math.SQRT2; // steps are counted along the grid, players cut corners
   const gaps = map.room.objects.filter((o) => o.kind === 'door' || o.kind === 'maglock').map(footprint);
   const open = (x: number, y: number) => map.free(x, y) || gaps.some((g) => hits(g, { x, y, w: 1, h: 1 }));
   const dist = new Map<number, number>([[panel.y * map.w + panel.x, 0]]), queue = [[panel.x, panel.y]];
@@ -246,7 +255,7 @@ function doorsNear(map: RoomMap, panel: { x: number; y: number }): DoorObj[] {
       if (!dist.has(j) && open(x + dx, y + dy)) { dist.set(j, d + 1); queue.push([x + dx, y + dy]); }
     }
   }
-  return map.room.objects.filter((o): o is DoorObj => o.kind === 'door' && o.zone !== null && doorSides(o).some((s) => dist.has(s.y * map.w + s.x)));
+  return map.room.objects.filter((o): o is DoorObj => o.kind === 'door' && o.zone !== null && !!o.crossRoom && doorSides(o).some((s) => dist.has(s.y * map.w + s.x)));
 }
 
 /** What using an object does to the packed state. Returns the same number when nothing changes. */
@@ -283,9 +292,11 @@ export interface SolveOptions {
   /** Ids of doors, ducts, items and so on the player never uses. */
   without?: string[];
   /** Extra condition on passing a gate, for proving one way at a time. */
-  onlyIf?: (id: string, v: View) => boolean;
+  onlyIf?: (id: string, v: () => View) => boolean;
   /** Stop as soon as this is true. Only steps the player can count on are used: no guessed codes, no racing a closing door. */
   until?: (v: View) => boolean;
+  /** How many states to return in `sample`, on top of the opening ones. */
+  sample?: number;
   /** Start somewhere else. */
   from?: { room: RoomId; spawn: string; zones?: ZoneId[]; items?: ItemId[]; flags?: Flag[]; logs?: string[] };
 }
@@ -301,6 +312,21 @@ export interface Result {
   noPanel: View[];
   /** States with no way to finish. With rooms missing, finishing means leaving for one of them. */
   noEnding: View[];
+  /** Places in the escape that a ten second blackout can let the player into, with no way on to the lift once the lights are back. */
+  blackoutTraps: View[];
+  covered: { zoneSettings: number; wedgedIn: string[]; afterHatch: number };
+  /** A spread of states with every step the solver believes in, for comparing with the real game. */
+  sample: SampleState[];
+}
+export interface SampleState {
+  view: View;
+  /** A tile to use each object in reach from. */
+  stand: Record<string, [number, number]>;
+  /** Doors, ducts, lasers and so on at the edge of this area. */
+  gates: { id: string; open: 0 | 1 | 2; stand: [number, number] | null; toRoom: RoomId }[];
+  /** Things to use, and what is true afterwards. */
+  acts: { id: string; stand: [number, number]; after: View }[];
+  panels: { id: string; stand: [number, number]; works: boolean; settings: ZoneId[][] }[];
 }
 
 export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
@@ -323,21 +349,24 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
 
   // Every config found, with a bit for each region the player can be in, and how it was first reached.
   const index = new Map<number, number>(), configs: number[] = [], reach: number[] = [], done: number[] = [];
-  const cameFrom: number[] = [], cameBy: string[] = [];
+  /** How each place in each config was first reached. Only kept when looking for one thing. */
+  const came = new Map<number, [from: number, by: string]>();
   const queue: number[] = [];
   let found: Result['found'] = null;
   const visit = (c: number, region: number, from: number, by: string) => {
     let i = index.get(c);
     if (i === undefined) {
       i = configs.length;
-      index.set(c, i); configs.push(c); reach.push(0); done.push(0); cameFrom.push(from); cameBy.push(by);
+      index.set(c, i); configs.push(c); reach.push(0); done.push(0);
     }
     if (reach[i] & bit(region)) return;
     if (reach[i] === done[i]) queue.push(i);
     reach[i] |= bit(region);
-    if (!found && opts.until?.(view(c, region))) {
-      const steps = [by];
-      for (let k = from; k >= 0; k = cameFrom[k]) steps.push(cameBy[k]);
+    if (!opts.until || found) return;
+    came.set(i * 32 + region, [from, by]);
+    if (opts.until(view(c, region))) {
+      const steps: string[] = [];
+      for (let k = i * 32 + region; k >= 0;) { const [back, how] = came.get(k)!; steps.push(how); k = back; }
       found = { view: view(c, region), steps: steps.reverse() };
     }
   };
@@ -363,13 +392,11 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
   // Once the grid is linked the outcome of a panel does not depend on the zones before it, so each set of items and flags is
   // expanded once per panel instead of once per zone setting.
   const hub = (c: number, r: number): number => ((low(c) & ~ALL_ZONES) + frozenOf(c) * FROZEN) * 32 + r;
-  const expanded = new Set<string>();
-  const first = (c: number, r: number, tag: string): boolean => {
+  const expanded = new Set<number>();
+  const first = (c: number, r: number, tag: number): boolean => {
     if (!(low(c) & LINKED)) return true;
-    const key = `${hub(c, r)} ${tag}`;
-    if (expanded.has(key)) return false;
-    expanded.add(key);
-    return true;
+    const key = hub(c, r) * 128 + tag, before = expanded.size;
+    return expanded.add(key).size > before;
   };
 
   const f = opts.from;
@@ -380,31 +407,71 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
   if (startConfig & RESTARTED) startConfig |= ALL_ZONES;
   visit(startConfig, site.spawn(f?.room ?? 'lab', f?.spawn ?? 'start'), -1, 'start');
 
-  while (queue.length && !found) {
-    const i = queue.pop()!, c = configs[i];
+  // Newest first is quicker for the whole map; oldest first finds shorter ways to one thing.
+  for (let head = 0; head < queue.length && !found;) {
+    const i = opts.until ? queue[head++] : queue.pop()!, c = configs[i];
     while (reach[i] !== done[i] && !found) {
-      const left = reach[i] & ~done[i], r = 31 - Math.clz32(left & -left);
+      const left = reach[i] & ~done[i], r = 31 - Math.clz32(left & -left), me = i * 32 + r;
       done[i] |= bit(r);
       for (const l of linkFrom[r]) {
         const open = l.state(c);
-        if (!open || (open === 2 && opts.until) || (opts.onlyIf && !opts.onlyIf(l.id, view(c, r)))) continue;
-        visit((l.leaves ? low(c) : c) + (l.sets & ~low(c)), l.to, i, l.id);
+        if (!open || (open === 2 && opts.until) || (opts.onlyIf && !opts.onlyIf(l.id, () => view(c, r)))) continue;
+        visit((l.leaves ? low(c) : c) + (l.sets & ~low(c)), l.to, me, l.id);
       }
-      for (const u of useAt[r]) { const n = u.act(c); if (n !== c) visit(n, r, i, u.id); }
-      for (const p of panelAt[r]) {
+      for (const u of useAt[r]) { const n = u.act(c); if (n !== c) visit(n, r, me, u.id); }
+      for (const [k, p] of panelAt[r].entries()) {
         if (!works(c, p)) continue;
-        if (first(c, r, p.id)) for (const z of settings(c, p)) visit(after(c, z, p), r, i, p.id);
-        if (!opts.until) for (const d of p.near) {
-          if (skip.has(d.id) || !(low(c) & d.zone) || (d.card && !(low(c) & d.card)) || !first(c, r, d.id)) continue;
-          for (const z of settings(c, p)) if (!(z & d.zone)) visit(d.jump >= 0 ? (low(c) & ~ALL_ZONES) + z : after(c, z, p) + d.slot * FROZEN, d.jump >= 0 ? d.jump : r, i, `${p.id}, then ${d.id} before it shuts`);
+        if (first(c, r, k)) for (const z of settings(c, p)) {
+          visit(after(c, z, p), r, me, p.id);
+          // Caught after this: the save made here has no doors standing open without power.
+          if (frozenOf(c)) visit((low(c) & ~ALL_ZONES) + z, r, me, p.id);
+        }
+        if (opts.until) continue;
+        const slots = p.held.reduce((n, d) => (low(c) & d.zone ? n | d.slot : n), 0);
+        if (slots && first(c, r, 32 + slots)) for (const z of settings(c, p)) {
+          const dark = p.held.reduce((n, d) => (slots & d.slot && !(z & d.zone) ? n | d.slot : n), 0);
+          for (let m = dark; m; m = (m - 1) & dark) visit((low(c) & ~ALL_ZONES) + z + (stillOpen(c, z, p) | m) * FROZEN, r, me, p.id);
+        }
+        for (const [n, d] of p.near.entries()) {
+          if (skip.has(d.id) || !(low(c) & d.zone) || (d.card && !(low(c) & d.card)) || !first(c, r, 8 + k * 8 + n)) continue;
+          for (const z of settings(c, p)) if (!(z & d.zone)) visit((low(c) & ~ALL_ZONES) + z, d.to, me, d.id);
         }
       }
     }
   }
 
-  const states = reach.reduce((n, m) => n + zoneBits(m), 0);
-  const result: Result = { configs: configs.length, states, regions: regions.map((r) => r.name), found, noPanel: [], noEnding: [] };
+  const result: Result = {
+    configs: configs.length, states: reach.reduce((n, m) => n + bits(m), 0), regions: regions.map((r) => r.name), found,
+    noPanel: [], noEnding: [], blackoutTraps: [], covered: { zoneSettings: 0, wedgedIn: [], afterHatch: 0 }, sample: [],
+  };
   if (opts.until) return result;
+  const zonesSeen = new Set<number>(), wedges = new Set<number>();
+  configs.forEach((c, i) => {
+    zonesSeen.add(low(c) & ALL_ZONES);
+    wedges.add((low(c) & WEDGE_MASK) >> WEDGE_AT);
+    if (low(c) & HATCH) result.covered.afterHatch += bits(reach[i]);
+  });
+  result.covered.zoneSettings = zonesSeen.size;
+  result.covered.wedgedIn = [...wedges].filter((w) => w >= 2).map((w) => wedgeDoors[w - 2].door.id).sort();
+  const picks: [config: number, region: number][] = [];
+  const inside = (i: number) => regions.map((_, r) => r).filter((r) => reach[i] & bit(r) && !regions[r].outside);
+  // The opening has few states, so take the first hundred whole. After that a fixed stride lands all over, in the same way every run,
+  // with every other one from early on, before the grid is linked.
+  if (opts.sample) for (let i = 0; i < Math.min(100, configs.length); i++) for (const r of inside(i)) picks.push([i, r]);
+  for (let k = 0; k < (opts.sample ?? 0); k++) {
+    const i = (k * 7919 + 13) % (k % 2 ? configs.length : Math.min(configs.length, 1500)), here = inside(i);
+    if (here.length) picks.push([i, here[k % here.length]]);
+  }
+  for (const [i, r] of picks) {
+    const c = configs[i];
+    const { stand } = regions[r];
+    result.sample.push({
+      view: view(c, r), stand: Object.fromEntries(stand),
+      gates: linkFrom[r].map((l) => ({ id: l.id, open: l.state(c), stand: stand.get(l.id) ?? null, toRoom: regions[l.to].room })),
+      acts: useAt[r].flatMap((u) => { const n = u.act(c), at = stand.get(u.id); return n !== c && at ? [{ id: u.id, stand: at, after: view(n, r) }] : []; }),
+      panels: panelAt[r].map((p) => ({ id: p.id, stand: stand.get(p.id)!, works: works(c, p), settings: works(c, p) ? settings(c, p).map((z) => ZONE_IDS.filter((_, q) => z & bit(q))) : [] })),
+    });
+  }
 
   // ---- work backwards from the goal, using only steps the player can count on
   const canReach = (goal: (c: number) => number): Int32Array => {
@@ -452,9 +519,29 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
   const ending = (c: number) => (low(c) & RESTARTED ? atLift : 0) | outsideMask;
   result.noEnding = collect(canReach(ending), outsideMask);
   result.noPanel = collect(canReach((c) => (low(c) & RESTARTED ? ending(c) : (low(c) & LINKED ? panelMask : panels.reduce((n, p) => (p.scope ? n | bit(p.region) : n), 0)))), outsideMask);
+
+  // ---- the escape: each panel can black out one zone for ten seconds, and gates that opened for it shut again afterwards
+  if (atLift) {
+    const cuts = zoneSets(2).map((z) => ALL_ZONES & ~z), seen = new Map<number, number>(), todo: [number, number][] = [];
+    const enter = (c: number, r: number) => { const m = seen.get(c) ?? 0; if (!(m & bit(r))) { seen.set(c, m | bit(r)); todo.push([c, r]); } };
+    configs.forEach((c, i) => { if (low(c) & RESTARTED) for (let m = reach[i]; m; m &= m - 1) enter(low(c), 31 - Math.clz32(m & -m)); });
+    while (todo.length) {
+      const [c, r] = todo.pop()!;
+      for (const l of linkFrom[r]) if (cuts.some((z) => l.state((c & ~ALL_ZONES) | z))) enter(c + (l.sets & ~c), l.to);
+      for (const u of useAt[r]) { const n = low(u.act(c)); if (n !== c) enter(n, r); }
+    }
+    for (const [c, m] of seen) {
+      let good = atLift;
+      for (let before = -1; before !== good;) {
+        before = good;
+        regions.forEach((_, r) => { if (linkFrom[r].some((l) => l.state(c) === 1 && good & bit(l.to))) good |= bit(r); });
+      }
+      for (let left = m & ~good; left; left &= left - 1) result.blackoutTraps.push(view(c, 31 - Math.clz32(left & -left)));
+    }
+  }
   return result;
 }
-const zoneBits = (m: number): number => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+const bits = (m: number): number => { let n = 0; for (; m; m &= m - 1) n++; return n; };
 
 /** Objects the player could use through a wall, because a thin one stands between them and another area. */
 export function usableThroughWalls(rooms: Rooms): string[] {
