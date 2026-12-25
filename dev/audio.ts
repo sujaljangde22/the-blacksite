@@ -154,6 +154,21 @@ function catalogue(): Record<string, [number, Setup]> {
     e.music.setMood('chase', 20); e.music.pump(20, 28);
     e.music.setMood('calm', 28); e.music.pump(28, 40);
   }];
+  // The moments where something is switched while other things play: these must not click.
+  all['mix:paused'] = [12, (e) => {
+    e.hum.set(1, 0); e.alarm.set(true, 0.2); e.music.play('game', 0); e.music.setMood('chase', 0); e.music.pump(0, 12);
+    fly(e, 0, 12, () => [drone('orderly', 'chase', 0.7)]);
+    e.mix.paused(true, 4); for (const t of [5, 6, 7]) e.sfx.play('uiMove', t); e.mix.paused(false, 8);
+  }];
+  all['mix:caught'] = [9, (e) => {
+    e.hum.set(1, 0); e.music.play('game', 0); e.music.setMood('chase', 0); e.music.pump(0, 9); e.alarm.set(true, 0.2); e.alarm.set(false, 3);
+    fly(e, 0, 3, () => [drone('orderly', 'chase', 1)]); e.drones.update([], 3); e.sfx.play('caught', 3);
+  }];
+  all['mix:moods'] = [10, (e) => fly(e, 0, 10, (t) => [drone('orderly', MOODS[Math.floor(t / 2)]!, 0.9)])];
+  all['mix:handover'] = [16, (e) => {
+    e.hum.set(1, 0); e.hum.set(0, 2); e.hum.set(1, 4); e.hum.set(0, 6);
+    e.music.play('title', 0); e.music.pump(0, 7); e.music.play('game', 7); e.music.pump(7, 11); e.sfx.play('reactorStart', 11); e.music.play('escape', 11); e.music.pump(11, 16);
+  }];
   // Everything at once with every slider at the top: the limiter has to hold.
   all.worst = [14, (e) => {
     e.mix.volumes(loudVolumes, 0);

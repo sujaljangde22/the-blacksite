@@ -7,8 +7,8 @@ import { grain, Paint, textWidth } from '../ui/paint';
 
 const WORD = 'CONTAINED';
 const SLAM = 0.13;
-/** With the grab before it and the curtain after it, the whole interruption stays under 1.6 seconds. */
-const HOLD = 0.9;
+/** With the grab before it and the curtain after it, the whole interruption stays under two seconds, and any key skips it. */
+const HOLD = 1.25;
 
 export class Caught extends Screen {
   private by = '';

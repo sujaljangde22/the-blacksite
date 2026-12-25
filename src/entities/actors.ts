@@ -393,7 +393,9 @@ export class ActorsView implements ActorsViewApi {
   private updateCamera(c: CameraSim, time: number): void {
     let img = this.cameras.get(c.id);
     if (!img) { img = bit(this.scene, 'cam/4/off', DEPTH.stand + c.y).setPosition(Math.round(c.x), Math.round(c.y)); this.cameras.set(c.id, img); }
-    const eye: CamEye = !c.on ? 'off' : c.seeing ? (Math.floor(time * 4) % 4 ? 'seen' : 'wary') : c.awareness > 0.05 ? 'wary' : 'calm';
+    // Steady red goes with the red cone, once the camera is sure. Until then red flashes through the amber, longer each time.
+    const flash = c.seeing && (time * 4) % 1 < c.awareness * 0.6;
+    const eye: CamEye = !c.on ? 'off' : c.awareness >= 1 || flash ? 'seen' : c.seeing || c.awareness > 0.05 ? 'wary' : 'calm';
     img.setFrame(`cam/${facingIndex(c.facing)}/${eye}`);
   }
 

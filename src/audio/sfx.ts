@@ -372,7 +372,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // The clamp closes. Then nothing: the mix goes silent around it too.
   caught: {
-    level: 1.5, max: 1, gap: 0.5, group: 'front',
+    level: 1, max: 1, gap: 0.5, group: 'front',
     make(v) {
       const hot = v.drive(5);
       v.noise({ type: 'lowpass', f: 9000, to: 700, glide: 0.1, q: 0.5, a: 0.0008, d: 0.24, g: 0.9, into: hot });
@@ -611,6 +611,33 @@ export const SFX: Record<SfxId, SfxDef> = {
       for (const [n, at, g] of [[12, 4.02, 0.3], [19, 4.1, 0.26], [25, 4.25, 0.2], [31, 4.45, 0.17]] as const) {
         v.tone({ at, f: note(n), wave: 'soft', a: 0.6, h: 0.8, d: 2.6, g });
         v.tone({ at, f: note(n) * 1.004, wave: 'soft', a: 0.7, h: 0.7, d: 2.5, g: g * 0.8 });
+      }
+    },
+  },
+  // The building shifts, a long way down. Meant to be felt under the escape music, not to interrupt it.
+  rumble: {
+    level: -13, room: 0.06, hall: 0.3, max: 2, gap: 0.6, loose: 1.5,
+    make(v) {
+      const p = v.vary(0.1), roll = v.tremolo(6.5 * p, 0.6, { to: 3.4, glide: 1.4 });
+      v.noise({ src: 'brown', type: 'lowpass', f: 95 * p, to: 58, q: 0.6, a: 0.32, h: 0.4, d: 1.3, g: 0.75, into: roll });
+      v.tone({ f: 47 * p, to: 33, glide: 1.5, a: 0.28, h: 0.35, d: 1.2, g: 0.2, into: roll });
+      // The part a small speaker can carry.
+      v.noise({ src: 'pink', f: 190 * p, to: 120, q: 0.7, a: 0.36, h: 0.3, d: 1.1, g: 1.5, into: roll });
+      // Something loose on a shelf, off to one side.
+      const side = v.pan(v.rand(-0.7, 0.7));
+      let t = v.rand(0.3, 0.42);
+      for (let i = 0; i < 4; i++) {
+        const g = v.rand(0.5, 1) * (1 - i * 0.17);
+        v.modal({ at: t, f: v.rand(430, 720), set: PLATE.slice(0, 5), d: v.rand(0.07, 0.16), g: 0.17 * g, spread: 0.05, into: side });
+        v.noise({ at: t, f: 2600, q: 1.1, d: 0.01, g: 0.1 * g, into: side });
+        t += v.rand(0.07, 0.21);
+      }
+      // Then grit coming down from the ceiling.
+      const dust = v.pan(v.rand(-0.5, 0.5));
+      t = v.rand(0.62, 0.75);
+      while (t < 1.55) {
+        v.noise({ at: t, f: v.rand(2400, 5600), q: 1.4, a: 0.0008, d: v.rand(0.008, 0.024), g: v.rand(0.07, 0.24) * (1.75 - t), into: dust });
+        t += v.rand(0.02, 0.075);
       }
     },
   },

@@ -53,7 +53,7 @@ export const reactor: RoomDef = {
     '############################################################', // 33
   ],
   zones: [
-    { zone: 'pump', x: 13, y: 2, w: 23, h: 30 },
+    { zone: 'pump', x: 11, y: 2, w: 27, h: 30 },
     { zone: 'core', x: 38, y: 1, w: 21, h: 31 },
   ],
   spawns: { 'from-storage': { x: 6, y: 17, dir: 'e' } },

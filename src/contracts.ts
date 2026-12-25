@@ -41,6 +41,8 @@ export interface LightFrame {
   gridVersion: number;
   player: PlayerSim; drones: DroneSim[]; cameras: CameraSim[];
   alarm: ZoneId | null;
+  /** The timed escape is running: quarantine beacons turn. */
+  escape: boolean;
   /** 0..1 slow story pulse; lights breathe with it. */
   pulse: number;
 }
@@ -68,7 +70,7 @@ export type SfxId =
   | 'droneWake' | 'droneLand' | 'moodSuspicious' | 'moodSearch' | 'moodChase' | 'moodReturn' | 'camera' | 'caught'
   | 'pickup' | 'card' | 'log' | 'tileTurn' | 'circuitDone' | 'key' | 'keyGood' | 'keyBad' | 'laserOff'
   | 'crane' | 'machine' | 'hideIn' | 'hideOut' | 'duct' | 'valve' | 'primed' | 'reactorStart' | 'liftCall' | 'liftHere'
-  | 'checkpoint' | 'shutter' | 'uiMove' | 'uiSelect' | 'uiBack' | 'uiOpen' | 'uiClose' | 'ending';
+  | 'checkpoint' | 'shutter' | 'uiMove' | 'uiSelect' | 'uiBack' | 'uiOpen' | 'uiClose' | 'ending' | 'rumble';
 export interface DroneVoice { id: string; type: 'orderly' | 'porter'; mood: DroneMood; awake: number; /** 0 far .. 1 beside you */ near: number; /** -1 left .. 1 right */ pan: number }
 export interface AudioApi {
   /** Call from the first key press or click. Safe to call again. */

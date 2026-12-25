@@ -1,6 +1,6 @@
 // Viewer for light and effects.
 // ?page=lit|dark|mixed|cones|rotor|alarm|power|shutter|fx|table, or ?page=room&id=lab with the real simulation.
-// &alarm=core forces an alarm in that zone of a real room
+// &alarm=core forces an alarm in that zone of a real room  &escape=1 quarantine beacons
 // &x= &y= camera in tiles  &calm=1 reduced flashing  &freeze=2.5 stop time there  &plain=1 stand-in art  &on=ward,test  &mood=chase  &stay=1 player still
 import * as Phaser from 'phaser';
 import type { ActorsViewApi, LightFrame, RoomViewApi } from '../src/contracts';
@@ -250,7 +250,7 @@ class Dev extends Phaser.Scene {
       player = w.player;
       if (w.over) w.over = null;
       if (q.has('alarm')) w.alarm = { zone: q.get('alarm') as ZoneId, left: 9 };
-      frame = { time: w.time, dt, zones: w.state.zones, since: w.since, grid: w.grid, gridVersion: w.grid.version, player, drones: w.drones, cameras: w.cameras, alarm: w.alarm?.zone ?? null, pulse: 0.5 + 0.5 * Math.sin(t * 0.9) };
+      frame = { time: w.time, dt, zones: w.state.zones, since: w.since, grid: w.grid, gridVersion: w.grid.version, player, drones: w.drones, cameras: w.cameras, alarm: w.alarm?.zone ?? null, escape: q.has('escape') || w.state.escape !== null, pulse: 0.5 + 0.5 * Math.sin(t * 0.9) };
     } else {
       const zones = this.zones(t);
       for (const z of ZONE_IDS) { if (this.seen[z] !== undefined && this.seen[z] !== zones[z]) this.since[z] = 0; else this.since[z] += dt; this.seen[z] = zones[z]; }
@@ -259,7 +259,7 @@ class Dev extends Phaser.Scene {
       player = { x, y, dir: Math.cos(a) > 0 ? 'e' : 'w', move: q.has('stay') ? 'idle' : 'walk', act: null, hiddenIn: null, light: 0.5, lit: true, noise: 0, aim: null };
       const drones = this.drones(t, player), arc = (CAMERA.fov * Math.PI) / 180, face = Math.PI / 2 + Math.sin(t * 0.6) * 0.6;
       const cams: CameraSim[] = page === 'cones' || page === 'lit' ? [{ id: 'cam', x: 9.5 * TILE, y: 3 * TILE + 1, facing: face, on: true, seeing: false, awareness: 0, cone: castFan(this.grid, 9.5 * TILE, 3 * TILE + 1, face, arc, CAMERA.lit), coneDark: castFan(this.grid, 9.5 * TILE, 3 * TILE + 1, face, arc, CAMERA.dark) }] : [];
-      frame = { time: t, dt, zones, since: this.since, grid: this.grid, gridVersion: 1, player, drones, cameras: cams, alarm: page === 'alarm' ? 'ward' : null, pulse: 0.5 + 0.5 * Math.sin(t * 0.9) };
+      frame = { time: t, dt, zones, since: this.since, grid: this.grid, gridVersion: 1, player, drones, cameras: cams, alarm: page === 'alarm' ? 'ward' : null, escape: q.has('escape'), pulse: 0.5 + 0.5 * Math.sin(t * 0.9) };
       this.demo(t, player);
     }
     const cam = this.cameras.main;

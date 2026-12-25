@@ -2,6 +2,7 @@
 //   light: R cold, G white, B warm, A red          (added up, half scale so two lamps can overlap)
 //   cones: R calm, G wary, B alarm, A teal light   (cones overwrite, never add, so overlaps stay readable)
 //          B below 0.2 is glow: the faint light around the player and the drones. It never adds to real light.
+//          G below 0.2 is the amber of the quarantine beacons: a colour laid over whatever light there is.
 // Shapes come from castFan, brightness from the same falloff the simulation uses.
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '../core/types';
@@ -63,6 +64,7 @@ export interface Lamp {
   power: [number, number, number, number];
   teal: number;
   glow: number;
+  amber: number;
   blades: number; phase: number; duty: number; between: number;
   flat: boolean;
 }
@@ -163,9 +165,9 @@ export class LightBuffer {
     gl.uniform1f(s.u.uFlat, l.flat ? 1 : 0);
     const [a, b, c, d] = l.power;
     if (a + b + c + d > 0) { gl.uniform4f(s.u.uPower, a, b, c, d); gl.drawArrays(gl.TRIANGLE_FAN, shape.start, shape.count); }
-    if (l.teal > 0 || l.glow > 0) {
+    if (l.teal > 0 || l.glow > 0 || l.amber > 0) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.coneFbo.webGLFramebuffer);
-      gl.uniform4f(s.u.uPower, 0, 0, l.glow * 0.4, l.teal);
+      gl.uniform4f(s.u.uPower, 0, l.amber * 0.12, l.glow * 0.4, l.teal);
       gl.drawArrays(gl.TRIANGLE_FAN, shape.start, shape.count);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.lightFbo.webGLFramebuffer);
     }

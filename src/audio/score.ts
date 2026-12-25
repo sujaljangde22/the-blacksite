@@ -146,7 +146,7 @@ const escape: Part[] = [
       if (!double && k % 2) return;
       const root = (p < 8 ? EARLY : LATE)[p % 8]!, s = k % 8, up = s === 3 || s === 6 ? 12 : 0;
       const g = (s === 0 ? 0.6 : 0.42) * (double && k % 2 ? 0.6 : 1) * (0.75 + 0.35 * x);
-      play(t, 0.04, (v) => pluck(v, root + up, g, 640 + 1300 * x * x + (s === 0 ? 160 : 0), double ? 0.13 : 0.2));
+      play(t, 0.04, (v) => pluck(v, root + up, g, 880 + 1100 * x * x + (s === 0 ? 160 : 0), double ? 0.13 : 0.2));
     },
   },
   {
@@ -163,7 +163,7 @@ const escape: Part[] = [
       if (p % 8 === 7 && k % 32 >= 16) play(t, 0.2, (v) => drum(v, 62 + (k % 16) * 2, 0.12, 0.28 + (k % 16) * 0.03, 0.5));
       const every = p < 8 ? 4 : p < 20 ? 2 : 1;
       if (k % every === 0) {
-        const loud = k % 4 === 0 ? 0.24 : k % 2 === 0 ? 0.15 : 0.09;
+        const loud = k % 4 === 0 ? (p < 8 ? 0.42 : 0.3) : k % 2 === 0 ? 0.17 : 0.1;
         play(t, 0.08, (v) => tick(v, k % 8 === 0 ? 1450 : 1950, loud * (0.8 + rnd() * 0.3) * (0.7 + 0.6 * x), 0.035));
       }
     },

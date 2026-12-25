@@ -6,7 +6,7 @@ import { PALETTE, type ColorName } from '../art/palette';
 export const NAMES = Object.keys(PALETTE) as ColorName[];
 /** Light steps: 0 darkness, 1 gloom, 2 shadow in a lit room, 3 lit, 4 as painted, 5 directly under a lamp. */
 export const STEPS = 6;
-export const TINTS = ['cold', 'white', 'warm', 'red', 'teal', 'coneCalm', 'coneWary', 'coneAlarm'] as const;
+export const TINTS = ['cold', 'white', 'warm', 'red', 'teal', 'coneCalm', 'coneWary', 'coneAlarm', 'amber'] as const;
 export type Tint = (typeof TINTS)[number];
 
 /** One step darker, keeping the material readable: metals stay grey-blue, signals keep their hue. */
@@ -46,6 +46,7 @@ const LIGHTNESS = Object.fromEntries(NAMES.map((n) => [n, lightness(n)])) as Rec
 const RAMPS: Partial<Record<Tint, ColorName[]>> = {
   warm: ['ink', 'black', 'iron0', 'amber0', 'skin1', 'skin2', 'amber3', 'white'],
   red: ['ink', 'black', 'red0', 'red1', 'red2'],
+  amber: ['ink', 'black', 'amber0', 'amber1', 'amber2'],
   teal: ['ink', 'black', 'coal', 'teal0', 'teal1', 'haze', 'mist', 'frost', 'white'],
   coneCalm: ['ink', 'teal0', 'teal1', 'cyan', 'glow', 'white'],
   coneWary: ['ink', 'amber0', 'amber1', 'amber2', 'amber3', 'white'],
@@ -68,7 +69,7 @@ export function lit(src: ColorName, tint: Tint, step: number): ColorName {
   if (tint === 'cold') return step <= 2 ? CHILL[plain] ?? plain : plain;
   if (tint === 'white') return plain;
   if ((tint === 'warm' || tint === 'teal') && COLOURED.has(src)) return plain;
-  const L = LIGHTNESS[plain] + (tint.startsWith('cone') ? 0.045 : tint === 'red' ? -0.13 : 0.01);
+  const L = LIGHTNESS[plain] + (tint.startsWith('cone') ? 0.045 : tint === 'red' || tint === 'amber' ? (step <= 2 ? -0.02 : -0.13) : 0.01);
   let best: ColorName = 'ink', bestD = Infinity;
   for (const c of RAMPS[tint]!) {
     const d = Math.abs(LIGHTNESS[c] - L);

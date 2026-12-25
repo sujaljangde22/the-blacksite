@@ -28,6 +28,10 @@ interface Fixture {
   /** Seconds after power arrives before this one strikes. */
   delay: number;
   seed: number;
+  /** Also carries a red alarm beacon. */
+  beacon: boolean;
+  /** Also carries an amber quarantine beacon. */
+  amber: boolean;
   ring: number[];
 }
 interface Span { zone: ZoneId | null; x: number; y: number; w: number; h: number }
@@ -83,12 +87,18 @@ export class LightView implements LightViewApi {
 
   private placeFixtures(): Fixture[] {
     const counts = new Map<ZoneId | null, number>();
+    // Beacons keep their distance, or their beams cross into a pattern. A rotating lamp always has one.
+    const beacons: LightDef[] = [];
+    for (const l of [...this.room.lights].sort((a, z) => Number(!!z.rotor) - Number(!!a.rotor))) {
+      if (l.zone && !beacons.some((b) => b.zone === l.zone && Math.hypot(b.x - l.x, b.y - l.y) < 11)) beacons.push(l);
+    }
     // Lamps strike outwards from the first in the list, never quite evenly.
     return this.room.lights.map((def, index) => {
       const n = counts.get(def.zone) ?? 0;
       counts.set(def.zone, n + 1);
       return {
-        def, index, x: (def.x + 0.5) * TILE, y: (def.y + 0.5) * TILE, r: def.r * TILE, ring: [], seed: hash(index + 1),
+        def, index, x: (def.x + 0.5) * TILE, y: (def.y + 0.5) * TILE, r: def.r * TILE, ring: [], seed: hash(index + 1), beacon: beacons.includes(def),
+        amber: def.zone === null || beacons.filter((b) => b.zone === def.zone).slice(0, 2).includes(def),
         delay: Math.min(1.1, n * 0.13) + hash(index + 40) * 0.09,
       };
     });
@@ -176,6 +186,11 @@ export class LightView implements LightViewApi {
       const bad = hash(Math.floor(f.time * 0.55) + l.index * 3.1) > 0.45;
       if (bad && roll > 0.55) v *= calm ? 0.9 : 0.5 + roll * 0.35; // brief and shallow: the simulation counts this lamp as steady
     }
+    if (f.escape && zone !== null) {
+      // The restarted plant strains the supply: the zone lights sag a little, each in its own time.
+      if (calm) v *= 0.97 + 0.03 * Math.sin(f.time * 0.9 + l.seed * 9);
+      else if (hash(Math.floor(f.time * 0.8 + l.seed * 5) * 3.7 + l.index) > 0.5 && hash(Math.floor(f.time * 9) * 5.1 + l.index * 17.3) > 0.55) v *= 0.84;
+    }
     return v;
   }
 
@@ -192,7 +207,7 @@ export class LightView implements LightViewApi {
     b.reset();
     const lamps: [Shape, Lamp][] = [];
     const lamp = (o: Partial<Lamp> & { x: number; y: number; r: number }): Lamp =>
-      ({ power: [0, 0, 0, 0], teal: 0, glow: 0, blades: 0, phase: 0, duty: 0.5, between: 0.1, flat: false, ...o });
+      ({ power: [0, 0, 0, 0], teal: 0, glow: 0, amber: 0, blades: 0, phase: 0, duty: 0.5, between: 0.1, flat: false, ...o });
 
     // Even light per zone. It follows the fixtures, so a zone fills up as they come on.
     const share = new Map<ZoneId, [number, number]>();
@@ -209,15 +224,17 @@ export class LightView implements LightViewApi {
         const n = share.get(z);
         const on = n ? n[0] / n[1] : f.zones[z] ? 1 : 0;
         cold += (ROOM_GLOW - DARK_GLOW) * Math.min(1, on);
-        if (f.alarm === z) red = this.settings.reducedFlash ? 0.15 + 0.03 * Math.sin(f.time * 1.6) : 0.07 + 0.07 * Math.max(0, Math.sin(f.time * 5.2));
+        if (f.alarm === z) red = this.settings.reducedFlash ? 0.19 + 0.04 * Math.sin(f.time * 1.6) : 0.1 + 0.1 * Math.max(0, Math.sin(f.time * 5.2));
       }
       lamps.push([b.rect(s.x * TILE, s.y * TILE, s.w * TILE, s.h * TILE), lamp({ x: 0, y: 0, r: 0, power: [cold, 0, 0, red] })]);
     }
 
     this.fixtures.forEach((l, i) => {
       if (!seen(l.x, l.y, l.r)) return;
-      const v = burning[i], alarmed = f.alarm !== null && l.def.zone === f.alarm;
-      if (v <= 0.01 && !alarmed) return;
+      const v = burning[i], alarmed = l.beacon && l.def.zone === f.alarm && !this.settings.reducedFlash;
+      // In a zone with an alarm the beacon is red instead.
+      const amber = f.escape && l.amber && (f.alarm === null || l.def.zone !== f.alarm);
+      if (v <= 0.01 && !alarmed && !amber) return;
       const shape = b.ring(l.x, l.y, l.ring);
       if (v > 0.01) {
         const t = l.def.tint, rotor = l.def.rotor;
@@ -228,9 +245,12 @@ export class LightView implements LightViewApi {
         })]);
       }
       if (alarmed) {
+        lamps.push([shape, lamp({ x: l.x, y: l.y, r: l.r, power: [0, 0, 0, 0.85], blades: 2, phase: (f.time * 3.4) % FULL, duty: 0.3, between: 0.12 })]);
+      }
+      if (amber) {
         lamps.push([shape, lamp(this.settings.reducedFlash
-          ? { x: l.x, y: l.y, r: l.r * 0.55, power: [0, 0, 0, 0.75 + 0.15 * Math.sin(f.time * 1.6)], flat: true }
-          : { x: l.x, y: l.y, r: l.r, power: [0, 0, 0, 0.85], blades: 2, phase: (f.time * 3.4) % FULL, duty: 0.3, between: 0.12 })]);
+          ? { x: l.x, y: l.y, r: l.r, amber: 0.5 + 0.12 * Math.sin(f.time * 1.2 + l.seed * 6) }
+          : { x: l.x, y: l.y, r: l.r, amber: 1, blades: 2, phase: (f.time * 1.5 + l.seed * FULL) % FULL, duty: 0.2, between: 0 })]);
       }
     });
 

@@ -91,7 +91,8 @@ export async function reactor(b: Bot, c: Choices): Promise<void> {
   await b.use('reactor-switch', 'Start the reactor');
   await b.wait(0.6);
 }
-export async function escape(b: Bot): Promise<void> {
+/** Ends by walking into the lift, or at the lobby panel for the other ending when all the logs were read. */
+export async function escape(b: Bot, c?: Choices): Promise<void> {
   const how = b.careful ? {} : { run: true };
   b.hurry = true; b.linger = 0.3;
   for (const door of ['core-door', 'pump-door']) if (b.w.objState(door).open < 0.6) { await b.use(door, 'Open', how); await b.wait(0.4); }
@@ -103,6 +104,7 @@ export async function escape(b: Bot): Promise<void> {
   if (b.careful) await b.layLow('hide-booth', 17);
   await b.until('the lift', () => b.w.has('liftHere'), 25);
   await b.wait(2.5);
+  if (b.careful && c?.logs) { await b.use('panel-lift', 'Use power panel'); return; }
   const lift = b.w.room.objects.find((o) => o.id === 'lift')!;
   if (b.careful) await b.walk(lift.x + 1, lift.y + 1);
 }

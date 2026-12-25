@@ -109,12 +109,20 @@ void main() {
   // Alarm light is a deep red that only burns bright close to the beacon, so a red cone still stands out in it.
   if (tint > 2.5 && tint < 3.5) level = min(level, L.a + (d1 - 0.5) * 0.2 > 0.62 ? 4.0 : 3.0);
 
+  // Quarantine beacons: amber over whatever is there. In darkness they show shapes, never enough to look lit,
+  // and wherever there is alarm red they give way to it.
+  float amber = there.g < 0.2 ? there.g / 0.06 : 0.0;
+  if (amber > 0.0 && L.a < 0.05 && amber > tidy(d2) * 0.45 + (level > 2.5 ? 0.12 : 0.0)) {
+    tint = 8.0;
+    level = clamp(level, 2.0, 3.0);
+  }
+
   // Detection cones. On a wall they only spill a little way up from where they meet it.
   vec2 at = from;
   float up = 0.0;
   if (isFace) { up = floor((from.y - w.y - 2.0) / 1.4 + 0.5); at.y = from.y - floor(up * 0.4); }
   vec4 C = cones(at);
-  float mood = C.b > 0.2 ? 2.0 : C.g > 0.1 ? 1.0 : 0.0;
+  float mood = C.b > 0.2 ? 2.0 : C.g > 0.2 ? 1.0 : 0.0;
   float v = coneIn(C, mood);
   if (v > 0.2 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
     bool inner = v > 0.6;
@@ -137,15 +145,16 @@ void main() {
     }
   }
 
-  // The player never sinks into the dark: only the figure is lifted, the floor around it stays unlit.
-  if (level < 4.0 && isPlayer(w, src)) {
-    if (level < 3.0) { tint = 0.0; level = colour == ${NAMES.indexOf('iron2')}.0 ? 3.0 : 4.0; } // iron2 is their hair in the dark
-    else level = 4.0;
+  // The player is always easy to find: never darker than painted, and in their own colours under alarm light and in cones.
+  // Only the figure is lifted; the floor around it stays as dark as it is.
+  if (isPlayer(w, src)) {
+    if (level < 3.0 || (tint > 2.5 && tint != 4.0)) tint = 0.0;
+    level = max(level, colour == ${NAMES.indexOf('iron2')}.0 ? 3.0 : 4.0); // iron2 is their hair in the dark
   }
 
   // Screens, status lights and sparks give off their own light.
   float own = floor(texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, 0.5 / ${TINTS.length * STEPS}.0)).a * 8.0 + 0.1);
-  if (own > level || (own >= 3.0 && tint > 4.5)) { level = max(own, min(level, 4.0)); tint = 0.0; }
+  if (own > level || (own >= 3.0 && tint > 4.5 && tint < 7.5)) { level = max(own, min(level, 4.0)); tint = 0.0; }
 
   gl_FragColor = vec4(table(colour, tint, level).rgb, 1.0);
 }`;

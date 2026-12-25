@@ -17,7 +17,7 @@ export interface ObjView { box: Box; update(s: ObjState, f: RoomFrame): void }
 export interface Stage {
   room: RoomDef; map: RoomMap;
   floor: Px; face: Px; shadow: Px;
-  /** The room's walls as they would look without secret doors in them. */
+  /** The room as it would look without secret doors in it. */
   uncut(): Px;
   /** A frame of the shared sheet, placed by its top left corner. */
   add(frame: string, x: number, y: number, depth: number): Img;
@@ -225,21 +225,25 @@ function liftDoors(st: Stage, o: LiftObj): ObjView {
 
 /** A stretch of ordinary wall with a hairline seam. It swings on its left edge. */
 function maglock(st: Stage, o: MaglockObj): ObjView {
-  const X = o.x * TILE, Y = o.y * TILE, W = o.w * TILE, H = o.h * TILE, wall = st.uncut().crop(X, Y, W, H);
+  const X = o.x * TILE, Y = o.y * TILE, W = o.w * TILE, H = o.h * TILE, whole = st.uncut(), wall = whole.crop(X, Y, W, H);
   if (o.axis === 'h') {
+    // Closed, it also covers the wall edges and the floor shade that would give the opening away.
+    const M = 2, foot = st.own(`${o.id}-foot`, [whole.crop(X, Y + H, W, 10)], X, Y + H, DEPTH.floorDecor);
     for (let y = 17; y < H - 3; y++) if (y % 9 < 6) wall.shadeAt(0, y, 2).shadeAt(W - 1, y, 2);
     const frames = Array.from({ length: 9 }, (_, n) => {
-      const a = (n / 8) * 1.45, w = Math.max(5, Math.round(W * Math.cos(a))), p = new Px(W, H + 14);
-      for (let i = 0; i < w; i++) { const u = Math.floor((i / w) * W), drop = Math.round((i / w) * Math.sin(a) * 12); for (let y = n ? H - 36 : 0; y < H; y++) p.set(i, y + drop, wall.get(u, y)); if (n) p.shade(i, 0, 1, H + 14, 1, i > w - 3 ? 16 : 4); }
+      const a = (n / 8) * 1.45, w = Math.max(5, Math.round(W * Math.cos(a))), p = new Px(W + M * 2, H + 14);
+      if (!n) return p.blit(whole.crop(X - M, Y, W + M * 2, H), 0, 0).blit(wall, M, 0);
+      for (let i = 0; i < w; i++) { const u = Math.floor((i / w) * W), drop = Math.round((i / w) * Math.sin(a) * 12); for (let y = H - 36; y < H; y++) p.set(M + i, y + drop, wall.get(u, y)); p.shade(M + i, 0, 1, H + 14, 1, i > w - 3 ? 16 : 4); }
       return p;
     });
-    const i = st.own(o.id, frames, X, Y, DEPTH.wallTop + 1), glow = Array.from({ length: 5 }, (_, k) => st.add('dot/amber', X + 3 + k * 6, Y + H - 1, DEPTH.wallTop + 2).setScale(3 + (k % 3), 1));
+    const i = st.own(o.id, frames, X - M, Y, DEPTH.wallTop + 1), glow = Array.from({ length: 5 }, (_, k) => st.add('dot/amber', X + 3 + k * 6, Y + H - 1, DEPTH.wallTop + 2).setScale(3 + (k % 3), 1));
     return {
       box: { x: X, y: Y + H - 32, w: W, h: 32 },
       update(s, f) {
         show(i, String(Math.round(s.open * 8)));
         i.setDepth(s.open > 0.02 ? DEPTH.stand + Y + H - 16 : DEPTH.wallTop + 1);
         // The office lamp shows under the wall only while the hall is dark.
+        foot.setVisible(s.open < 0.05);
         const seep = s.open < 0.05 && o.zones.every((q) => !f.zones[q]);
         for (const g of glow) g.setVisible(seep);
       },

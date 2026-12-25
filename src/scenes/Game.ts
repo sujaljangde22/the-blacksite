@@ -40,6 +40,8 @@ export class Game extends Phaser.Scene implements UiGame {
   private camY = 0;
   private hints = new Set<string>();
   private attractClock = 0;
+  /** Play time of the next tremor during the escape. */
+  private nextTremor = 0;
 
   constructor() { super('game'); }
   get state(): GameState { return this.world.state; }
@@ -112,6 +114,7 @@ export class Game extends Phaser.Scene implements UiGame {
     }
     this.keys.endFrame();
     for (const e of this.world.drain()) this.handle(e);
+    if (!frozen && this.state.escape) this.tremors();
     this.moveCamera(dt);
     this.draw(frozen ? 0 : dt);
     this.voices();
@@ -131,9 +134,22 @@ export class Game extends Phaser.Scene implements UiGame {
     v.actors.update({ time, dt, player, drones: w.drones, cameras: w.cameras, bolts: w.bolts });
     v.light.update({
       time, dt, zones: w.state.zones, since: w.since, grid: w.grid, gridVersion: w.grid.version, player, drones: w.drones, cameras: w.cameras,
-      alarm: w.alarm?.zone ?? null, pulse: 0.5 + 0.5 * Math.sin((time * Math.PI * 2) / 4),
+      alarm: w.alarm?.zone ?? null, escape: w.state.escape !== null, pulse: 0.5 + 0.5 * Math.sin((time * Math.PI * 2) / 4),
     });
     v.fx.update(time, dt, player, w.state.zones);
+  }
+  /** The restarted site shakes itself apart a little. Only for show. */
+  private tremors(): void {
+    const t = this.world.time, fx = this.views!.fx, c = this.cameras.main, g = this.world.grid;
+    if (this.nextTremor === 0 || this.nextTremor > t + 20) this.nextTremor = t + 6;
+    if (t < this.nextTremor) return;
+    this.nextTremor = t + 10 + Math.random() * 7;
+    fx.shake(2, 900);
+    this.app.audio.play('rumble', { gain: 0.6 + Math.random() * 0.4, pan: Math.random() - 0.5 });
+    for (let i = 0; i < 14; i++) {
+      const x = c.scrollX + Math.random() * VIEW_W, y = c.scrollY + Math.random() * VIEW_H;
+      if (!g.solid(Math.floor(x / TILE), Math.floor(y / TILE))) this.time.delayedCall(Math.random() * 700, () => this.views?.fx.dust(x, y, 2));
+    }
   }
   private cameraGoal(): [number, number] {
     const p = this.world.player, look = p.aim ? { x: (p.aim.x - p.x) * 0.4, y: (p.aim.y - p.y) * 0.4 } : { n: { x: 0, y: -18 }, s: { x: 0, y: 18 }, e: { x: 26, y: 0 }, w: { x: -26, y: 0 } }[p.dir];
@@ -191,7 +207,6 @@ export class Game extends Phaser.Scene implements UiGame {
         if (e.move === 'run') fx.dust(w.player.x, w.player.y, 1);
         break;
       case 'mood':
-        fx.moodMark(e.x, e.y - 26, e.mood);
         if (e.mood === 'suspicious') play('moodSuspicious', this.at(e.x, e.y));
         else if (e.mood === 'search') play('moodSearch', this.at(e.x, e.y));
         else if (e.mood === 'chase') { play('moodChase'); fx.shake(3, 220); } else if (e.mood === 'return') play('moodReturn', this.at(e.x, e.y));
@@ -271,7 +286,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.views!.fx.shake(5, 260);
     this.busy = true;
     // Let the grab land before the card cuts in.
-    await new Promise((r) => this.time.delayedCall(260, r));
+    await new Promise((r) => this.time.delayedCall(400, r));
     this.busy = false;
     this.open('caught', { by, zone });
   }

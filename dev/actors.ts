@@ -82,7 +82,7 @@ class Page extends Phaser.Scene {
       this.cameras.main.setScroll(Math.round(player.x - VIEW_W / 2), Math.round(player.y - VIEW_H / 2));
       views[0].update({ time, dt, zones, obj: (id) => world.objState(id) });
       views[1].update({ time, dt, player, drones, cameras, bolts });
-      light.update({ time, dt, zones, since: world.since, grid, gridVersion: grid.version, player, drones, cameras, alarm: world.alarm?.zone ?? null, pulse: 0.5 });
+      light.update({ time, dt, zones, since: world.since, grid, gridVersion: grid.version, player, drones, cameras, alarm: world.alarm?.zone ?? null, escape: world.state.escape !== null, pulse: 0.5 });
     };
   }
 

@@ -12,7 +12,7 @@ const play = async (d: Headless, c: Choices, upTo: 'reactor' | 'end'): Promise<H
     await lab(b, c); await storage(b, c); await security(b, c);
     if (c.logs) await lobbyEarly(b);
     await reactor(b, c);
-    if (upTo === 'end') await escape(b);
+    if (upTo === 'end') await escape(b, c);
   } catch (e) { throw new Error(`${(e as Error).message}\nmoods: ${d.moods()}`); }
   return d;
 };
@@ -37,7 +37,7 @@ describe('sneaking past live drones, from waking up to the lift', () => {
   for (const [name, c] of [['the long way', LONG], ['the short way', SHORT]] as const) {
     it(name, async () => {
       const d = await play(new Headless(true), c, 'end');
-      expect(d.game.over).toBe('lift');
+      if (c.logs) expect(d.game.panel('panel-lift').canShutDown).toBe(true); else expect(d.game.over).toBe('lift');
       expect(d.game.state.escape!.remaining).toBeGreaterThan(30);
       expect(d.game.state.stats, d.moods()).toMatchObject({ caught: 0, spotted: 0 });
     }, 60000);
