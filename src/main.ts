@@ -15,6 +15,7 @@ import { Terminal } from './scenes/Terminal';
 import { Keypad } from './scenes/Keypad';
 import { Wrist } from './scenes/Wrist';
 import { Pause } from './scenes/Pause';
+import { Intro } from './scenes/Intro';
 import { Caught } from './scenes/Caught';
 import { GameOver } from './scenes/GameOver';
 import { Ending } from './scenes/Ending';
@@ -31,7 +32,7 @@ function zoom(): number {
 }
 
 let game: Phaser.Game;
-const SCENES = ['boot', 'hud', 'panel', 'terminal', 'keypad', 'wrist', 'pause', 'settings', 'caught', 'gameover', 'ending', 'title', 'game'];
+const SCENES = ['boot', 'hud', 'panel', 'terminal', 'keypad', 'wrist', 'pause', 'settings', 'intro', 'caught', 'gameover', 'ending', 'title', 'game'];
 function start(mode: GameStart['mode']): void {
   for (const k of SCENES) game.scene.stop(k);
   game.scene.start('game', { mode } satisfies GameStart);
@@ -65,7 +66,7 @@ game = new Phaser.Game({
   audio: { noAudio: true },
   banner: false,
   disableContextMenu: true,
-  scene: [Boot, Game, Title, Hud, Panel, Terminal, Keypad, Wrist, Pause, SettingsScene, Caught, GameOver, Ending],
+  scene: [Boot, Game, Title, Hud, Panel, Terminal, Keypad, Wrist, Pause, SettingsScene, Intro, Caught, GameOver, Ending],
   callbacks: { preBoot: (g) => { g.registry.set('app', app); g.registry.set('keys', keys); } },
 });
 

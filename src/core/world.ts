@@ -738,6 +738,8 @@ export class World {
     this.emit({ type: 'hide', id: o.id, entered: true });
     for (const d of this.drones) d.sawHide = d.sees && d.mood === 'chase' ? o.id : null;
   }
+  /** Begin lying in a hiding place, without a sound. */
+  wakeIn(id: string): void { this.player.hiddenIn = id; }
   private leaveHiding(): void {
     const id = this.player.hiddenIn!;
     this.player.hiddenIn = null;

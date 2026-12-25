@@ -115,7 +115,7 @@ export const storage: RoomDef = {
     { key: 'shelf', x: 17, y: 19 }, { key: 'crateStack', x: 13, y: 16 }, { key: 'fallenLight', x: 15, y: 17 },
     { key: 'crate', x: 20, y: 16 }, { key: 'wallSign', x: 15, y: 14 }, { key: 'cables', x: 18, y: 17 },
     // North wall of the bay
-    { key: 'wallSign', x: 23, y: 18 }, { key: 'poster', x: 26, y: 19 }, { key: 'wallSign', x: 25, y: 18 },
+    { key: 'wallSign', x: 23, y: 18 }, { key: 'poster', x: 26, y: 19 },
     // Electrical alcove
     { key: 'wallCable', x: 36, y: 16 }, { key: 'fuseBox', x: 38, y: 17 }, { key: 'fuseBox', x: 39, y: 17 }, { key: 'fuseBox', x: 40, y: 17 }, { key: 'wallCable', x: 41, y: 16 },
     { key: 'cables', x: 38, y: 18 }, { key: 'papers', x: 41, y: 19 }, { key: 'barrel', x: 36, y: 18 }, { key: 'crate', x: 42, y: 18 },

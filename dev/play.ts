@@ -33,8 +33,12 @@ export function play(game: Phaser.Game, choices: script.Choices, from: keyof typ
   const parts = ['lab', 'storage', 'security', ...(choices.logs ? ['lobbyEarly'] : []), 'reactor', 'escape'] as (keyof typeof script)[];
   const run = parts.slice(from === 'start' ? 0 : parts.indexOf(from));
   void (async () => {
-    try { await bot.wait(1); for (const p of run) await (script[p] as (b: Bot, c: script.Choices) => Promise<void>)(bot, choices); if (choices.logs) { await bot.wait(1.5); scene.shutDown(); } report.done = true; }
-    catch (e) { report.error = String(e); }
+    try {
+      while (scene.overlay) await frame();
+      await bot.wait(1);
+      if (scene.world.player.hiddenIn) { key('keydown', 'KeyE'); key('keyup', 'KeyE'); await bot.wait(1); }
+      for (const p of run) await (script[p] as (b: Bot, c: script.Choices) => Promise<void>)(bot, choices); if (choices.logs) { await bot.wait(1.5); scene.shutDown(); } report.done = true;
+    } catch (e) { report.error = String(e); }
   })();
   const tick = () => { const w = scene.world; Object.assign(report, { stats: w.state.stats, room: w.room.id, over: w.over, where: `${(w.player.x / 16).toFixed(1)},${(w.player.y / 16).toFixed(1)}` }); if (!report.done && !report.error) setTimeout(tick, 250); };
   tick();

@@ -103,7 +103,7 @@ class Viewer extends Phaser.Scene {
     const f = oid.split(':')[1] ?? '';
     const open = f.match(/o(\d+)/), loop = f.includes('~');
     const s: ObjState = { open: loop ? Math.max(0, Math.min(1, 0.5 - 0.8 * Math.cos(t))) : open ? Number(open[1]) / 100 : num('open', 0), powered: on, active: on, used: q.has('used'), locked: false, occupied: false, focus: false };
-    if (oid.includes(':')) Object.assign(s, { powered: f.includes('p'), active: f.includes('a'), used: f.includes('u'), locked: f.includes('l'), occupied: f.includes('h'), focus: f.includes('f') });
+    if (oid.includes(':')) Object.assign(s, { powered: f.includes('p'), active: f.includes('a'), used: f.includes('u'), locked: f.includes('l'), occupied: f.includes('h') && (!loop || t % 1 < 0.5), focus: f.includes('f') });
     return s;
   }
 }
@@ -176,8 +176,8 @@ function objectRoom(id: RoomId): RoomDef {
   x = 2;
   for (const item of ['card1', 'card2', 'wedge', 'fuse', 'bolts'] as const) at(17, 2, (q) => ({ kind: 'pickup', id: id2(''), x: q, y: 18, item }));
   for (const s of ['', 'u', 'f']) at(17, 2, (q) => ({ kind: 'log', id: id2(s), x: q, y: 18, log: 'log01' }));
-  for (const s of ['', 'h', 'f']) at(17, 2, (q) => ({ kind: 'hide', id: id2(s), x: q, y: 17, style: 'locker' }));
-  for (const s of ['', 'h', 'f']) at(17, 3, (q) => ({ kind: 'hide', id: id2(s), x: q, y: 18, style: 'gurney' }));
+  for (const s of ['', 'h', 'f', 'h~']) at(17, 2, (q) => ({ kind: 'hide', id: id2(s), x: q, y: 17, style: 'locker' }));
+  for (const s of ['', 'h', 'f', 'h~']) at(17, 3, (q) => ({ kind: 'hide', id: id2(s), x: q, y: 18, style: 'gurney' }));
   for (const s of ['', 'o100u', 'f']) at(17, 2, (q) => ({ kind: 'hatch', id: id2(s), x: q, y: 18, to: { room: 'lab', spawn: '' } }));
   for (const style of ['glass', 'scrap', 'ice'] as const) at(17, 4, (q) => ({ kind: 'debris', id: id2(''), x: q, y: 18, w: 3, h: 2, style }));
   o.push({ kind: 'duct', id: id2('a'), x: 3, y: 15, to: { room: 'lab', duct: '' }, fanZone: z, face: 's' }, { kind: 'duct', id: id2(''), x: 6, y: 15, to: { room: 'lab', duct: '' }, fanZone: z, face: 's' }, { kind: 'duct', id: id2('f'), x: 0, y: 18, to: { room: 'lab', duct: '' }, fanZone: z, face: 'e' });

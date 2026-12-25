@@ -56,7 +56,7 @@ export const lab: RoomDef = {
     { zone: 'test', x: 31, y: 3, w: 27, h: 31 },
   ],
   spawns: {
-    start: { x: 5, y: 32, dir: 'n' },
+    start: { x: 9, y: 30, dir: 's' },
     'from-storage': { x: 53, y: 13, dir: 's' },
     'from-hatch': { x: 25, y: 27, dir: 's' },
     'from-lift': { x: 10, y: 8, dir: 's' },

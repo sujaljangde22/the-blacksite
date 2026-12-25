@@ -2,8 +2,10 @@
 // alarm beacons. Shapes and brightness come from core/sight.ts, so what is drawn is what the simulation uses.
 import Phaser from 'phaser';
 import type { LightFrame, LightViewApi } from '../contracts';
+import { FOG } from '../core/config';
 import type { Settings } from '../core/settings';
 import { ACTOR_TEX } from '../art/actors';
+import { DECOR_SPRITES } from '../art/decor';
 import { castFan, type SightGrid } from '../core/sight';
 import { DECOR, TILE, type DroneMood, type LightDef, type RoomDef, type ZoneId } from '../core/types';
 import { colormapPixels, NAMES, STEPS, TINTS } from './colormap';
@@ -19,6 +21,8 @@ const FULL = Math.PI * 2;
 const ROOM_GLOW = 0.25;
 const DARK_GLOW = 0.03;
 const HALL_GLOW = 0.11;
+/** Seconds for the freezing fog to roll in and to thin out. Past an open door it reaches this many tiles. */
+const FOG_IN = 5, FOG_OUT = 3.5, FOG_SPILL = [1, 0.8, 0.6, 0.45];
 const EYES = { radius: 3 * TILE, power: 0.24 };
 
 interface Fixture {
@@ -51,6 +55,9 @@ export class LightView implements LightViewApi {
   private readonly surface: SurfaceMap;
   private readonly surfaceTex: Tex;
   private readonly tableTex: Tex;
+  /** Where fog may lie, one pixel per tile. Only in a room that has any. */
+  private readonly fogTex: Tex | null;
+  private fog = -1;
   private readonly fixtures: Fixture[];
   private readonly spans: Span[] = [];
   private frame: LightFrame | null = null;
@@ -71,12 +78,15 @@ export class LightView implements LightViewApi {
     this.surfaceTex = tex(this.surface.data, this.surface.w, this.surface.h);
     this.tableTex = tex(colormapPixels(), NAMES.length, TINTS.length * STEPS);
 
+    const foggy = room.zones.some((z) => z.zone === FOG.zone);
+    this.fogTex = foggy ? tex(new Uint8Array(room.grid.length * room.grid[0].length * 4), room.grid[0].length, room.grid.length) : null;
+
     this.renderer.pipelines.addPostPipeline(LightPipeline.KEY, LightPipeline);
     this.camera.setPostPipeline(LightPipeline.KEY);
     const got = this.camera.getPostPipeline(LightPipeline.KEY);
     this.pipeline = (Array.isArray(got) ? got[got.length - 1] : got) as LightPipeline;
     Object.assign(this.pipeline, {
-      light: this.buffer.light, cones: this.buffer.cones, surface: this.surfaceTex, table: this.tableTex,
+      light: this.buffer.light, cones: this.buffer.cones, surface: this.surfaceTex, table: this.tableTex, fogMap: this.fogTex,
       roomW: this.surface.w, roomH: this.surface.h,
     });
 
@@ -129,6 +139,14 @@ export class LightView implements LightViewApi {
       this.version = f.gridVersion; this.gridSeen = f.grid;
       for (const l of this.fixtures) l.ring = castFan(this.through(f.grid, l), l.x, l.y, 0, FULL, l.r);
       this.uploadSurface(f.grid);
+      this.uploadFog(f.grid);
+    }
+    if (this.fogTex) {
+      const on = f.zones[FOG.zone], since = f.since[FOG.zone] ?? 99;
+      // On arrival it is already there, unless the power has only just changed.
+      if (this.fog < 0) this.fog = on ? Math.min(1, since / FOG_IN) : Math.max(0, 1 - since / FOG_OUT);
+      else this.fog = Math.max(0, Math.min(1, this.fog + (on ? f.dt / FOG_IN : -f.dt / FOG_OUT)));
+      Object.assign(this.pipeline, { fog: this.fog, drift: f.time, eyeX: f.player.x, eyeY: f.player.y });
     }
   }
   private through(g: SightGrid, l: Fixture): SightGrid {
@@ -137,16 +155,52 @@ export class LightView implements LightViewApi {
     const cores = this.room.decor.filter((d) => d.key === 'coreVessel'), size = DECOR.coreVessel;
     return { w: g.w, h: g.h, opaque: (x, y) => g.opaque(x, y) && !cores.some((c) => x >= c.x && y >= c.y && x < c.x + size.w && y < c.y + size.h) };
   }
+  /** Fog fills its zone, stops at walls and closed doors, and creeps a little way out through open ones. */
+  private uploadFog(g: SightGrid): void {
+    if (!this.fogTex) return;
+    const cols = this.room.grid[0].length, rows = this.room.grid.length, out = new Uint8Array(cols * rows * 4);
+    let edge: number[] = [];
+    for (const s of this.spans) if (s.zone === FOG.zone) {
+      for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (!g.opaque(x, y)) edge.push(y * cols + x);
+    }
+    for (const share of FOG_SPILL) {
+      const next: number[] = [];
+      for (const i of edge) {
+        if (out[i * 4]) continue;
+        out[i * 4] = share * 255;
+        const x = i % cols, y = Math.floor(i / cols);
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (!g.opaque(nx, ny) && !out[(ny * cols + nx) * 4]) next.push(ny * cols + nx);
+      }
+      edge = next;
+    }
+    // Furniture stands up out of the fog, so its picture must not be fogged like the floor it hides.
+    for (const d of this.room.decor) {
+      const def = DECOR[d.key], sprites = DECOR_SPRITES[d.key];
+      if (def.layer !== 'stand' || !sprites?.length) continue;
+      const foot = d.y + def.h, height = def.h * TILE - Math.min(...sprites.map((s) => s.dy));
+      for (let y = Math.max(0, Math.floor(foot - height / TILE)); y < foot; y++) for (let x = d.x; x < d.x + def.w; x++) {
+        const o = (y * cols + x) * 4;
+        // Whatever stands further forward is the one you see.
+        if (out[o + 1] && y + out[o + 1] >= foot) continue;
+        out[o + 1] = foot - y; out[o + 2] = Math.min(255, height);
+      }
+    }
+    this.upload(this.fogTex, cols, 0, rows, out);
+  }
   private uploadSurface(g: SightGrid): void {
-    const rows = this.surface.refresh(g);
-    if (!rows || !this.surfaceTex.webGLTexture) return;
-    const gl = this.renderer.gl, bytes = this.surface.w * 4;
+    const rows = this.surface.refresh(g), bytes = this.surface.w * 4;
+    if (rows) this.upload(this.surfaceTex, this.surface.w, rows.y0, rows.y1, this.surface.data.subarray(rows.y0 * bytes, rows.y1 * bytes));
+  }
+  /** Replaces the pixel rows y0 to y1 of a texture. */
+  private upload(tex: Tex, w: number, y0: number, y1: number, data: Uint8Array): void {
+    if (!tex.webGLTexture) return;
+    const gl = this.renderer.gl;
     gl.activeTexture(gl.TEXTURE0);
     const before = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
-    gl.bindTexture(gl.TEXTURE_2D, this.surfaceTex.webGLTexture);
+    gl.bindTexture(gl.TEXTURE_2D, tex.webGLTexture);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, rows.y0, this.surface.w, rows.y1 - rows.y0, gl.RGBA, gl.UNSIGNED_BYTE, this.surface.data.subarray(rows.y0 * bytes, rows.y1 * bytes));
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, w, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     gl.bindTexture(gl.TEXTURE_2D, before);
   }
 
@@ -291,6 +345,7 @@ export class LightView implements LightViewApi {
     if (this.camera.postPipelines?.includes(this.pipeline)) this.camera.removePostPipeline(this.pipeline);
     this.renderer.deleteTexture(this.surfaceTex);
     this.renderer.deleteTexture(this.tableTex);
+    if (this.fogTex) this.renderer.deleteTexture(this.fogTex);
     this.frame = null; this.body = null; this.pipeline.body = null;
   }
 }

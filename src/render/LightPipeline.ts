@@ -27,6 +27,11 @@ uniform sampler2D uActor;
 uniform vec4 uBody;     // the player's picture in the world: x, y, w, h (w = 0: none)
 uniform vec4 uBodyUv;   // and where it is in its texture: u0, v0, u1, v1
 
+uniform sampler2D uFogMap; // one pixel per tile: R how much fog may lie there, G,B the tall thing drawn over it (tiles down to its foot, height)
+uniform float uFog;     // 0 clear .. 1 settled
+uniform float uDrift;   // seconds, moves the fog
+uniform vec2 uEye;      // where the player stands
+
 /** How much of each step is spent on its dithered border. */
 const float SPREAD = 0.34;
 const vec2 VIEW = vec2(${VIEW_W}.0, ${VIEW_H}.0);
@@ -53,6 +58,9 @@ vec4 table(float colour, float tint, float level) {
   return texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, (tint * ${STEPS}.0 + level + 0.5) / ${NAMES.length ? TINTS.length * STEPS : 1}.0));
 }
 
+/** The lowest step a colour can be drawn at, because it gives off light of its own. */
+float selfLit(float colour) { return floor(texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, 0.5 / ${TINTS.length * STEPS}.0)).a * 8.0 + 0.1); }
+
 /** Outline of a cone in the brightest or darkest tone of its mood. */
 vec3 edge(float mood, float bright) {
   vec3 hi = mood < 0.5 ? ${at('glow')} : mood < 1.5 ? ${at('amber3')} : ${at('red3')};
@@ -67,6 +75,24 @@ bool isPlayer(vec2 w, vec3 src) {
   vec4 body = texture2D(uActor, mix(uBodyUv.xy, uBodyUv.zw, at));
   vec3 d = abs(body.rgb - src);
   return body.a > 0.5 && d.r + d.g + d.b < 0.02;
+}
+
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+/** Thickness of the freezing fog over a spot on the floor, 0 to about 1.2. Long low banks that drift past each other. */
+float fogAt(vec2 at) {
+  float room = texture2D(uFogMap, (floor(at / 16.0) + 0.5) * 16.0 / uRoom).r;
+  if (room < 0.02) return 0.0;
+  float n = noise(at * vec2(0.021, 0.046) + uDrift * vec2(-0.10, 0.025)) * 0.62 + noise(at * vec2(0.055, 0.105) + uDrift * vec2(0.13, -0.05) + 7.0) * 0.38;
+  n = smoothstep(0.22, 0.78, n);
+  // Clear around the player. The banks decide where that ends, so tongues reach in and gaps reach out.
+  float open = clamp((distance(at, uEye) - 50.0 - (1.0 - n) * 42.0) / 20.0, 0.0, 1.0);
+  // It comes and goes bank by bank, thin places first.
+  float here = clamp(uFog * 1.7 - (1.0 - n) * 0.7, 0.0, 1.0);
+  return open * here * room * (0.36 + 0.86 * n);
 }
 
 void main() {
@@ -117,20 +143,52 @@ void main() {
     level = clamp(level, 2.0, 4.0);
   }
 
+  bool me = isPlayer(w, src);
+  float own = selfLit(colour);
+
+  // Freezing fog lies on whatever is there and takes the same light. It is low: walls and shelves rise out of it,
+  // it thins in a drone's lamp, and marks and signal lights shine through.
+  bool fogged = false;
+  if (uFog > 0.0 && !me && own < 2.5) {
+    vec2 foot = from;
+    float high = isFloor ? 0.0 : max(0.0, (from.y - w.y - 2.0) / 1.4);
+    bool lies = isFloor || ((isFace || isBlock) && from.x == w.x && from.y >= w.y);
+    vec4 cell = texture2D(uFogMap, (floor(w / 16.0) + 0.5) * 16.0 / uRoom);
+    if (cell.g > 0.0) {
+      float base = (floor(w.y / 16.0) + floor(cell.g * 255.0 + 0.5)) * 16.0, up = base - 1.0 - w.y;
+      if (up <= cell.b * 255.0) { foot = vec2(w.x, base + 2.0); high = up; lies = true; }
+    }
+    float fog = lies ? fogAt(foot) - high * 0.045 : 0.0;
+    // The lamp is on the floor, the body hovers above it: both stay half visible.
+    float over = cones(w + vec2(0.0, 15.0)).b;
+    float lamp = max(there.b < 0.2 ? there.b : 0.0, over < 0.2 ? over : 0.06);
+    fog *= 1.0 - 0.62 * min(1.0, lamp / 0.05);
+    fogged = fog > 0.42 + (tidy(d1) - 0.5) * 0.5 && (own < 1.0 || d1 < 0.5);
+    if (fogged) {
+      float tone = fog + (tidy(d2) - 0.5) * 0.2;
+      colour = tone > 1.0 ? ${NAMES.indexOf('frost')}.0 : tone > 0.72 ? ${NAMES.indexOf('mist')}.0 : ${NAMES.indexOf('haze')}.0;
+      if (tint == 2.0) colour -= 1.0; // warm light has fewer tones up here, so use the lower ones
+      own = 0.0;
+      level = min(level, 3.0); // never dazzling: beams and lamps stay the brightest things in it
+    }
+  }
+
   // Detection cones. On a wall they only spill a little way up from where they meet it.
   vec2 at = from;
   float up = 0.0;
   if (isFace) { up = floor((from.y - w.y - 2.0) / 1.4 + 0.5); at.y = from.y - floor(up * 0.4); }
+  // In fog a beam is a soft shape: its border scatters and has no outline.
+  if (fogged && isFloor) at += floor((vec2(d1, d2) - 0.5) * 9.0);
   vec4 C = cones(at);
   float mood = C.b > 0.2 ? 2.0 : C.g > 0.2 ? 1.0 : 0.0;
   float v = coneIn(C, mood);
-  bool me = isPlayer(w, src);
   if (!me && v > 0.2 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
     bool inner = v > 0.6;
     bool band = inner ? v > 0.85 : v > 0.4;
     float tone = 5.0 + mood;
     float low = 1.0;
-    if (isFloor) {
+    if (fogged) colour = min(colour, ${NAMES.indexOf('mist')}.0);
+    else if (isFloor) {
       low = min(min(coneIn(cones(at + vec2(1.0, 0.0)), mood), coneIn(cones(at - vec2(1.0, 0.0)), mood)),
                 min(coneIn(cones(at + vec2(0.0, 1.0)), mood), coneIn(cones(at - vec2(0.0, 1.0)), mood)));
     }
@@ -154,7 +212,6 @@ void main() {
   }
 
   // Screens, status lights and sparks give off their own light.
-  float own = floor(texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, 0.5 / ${TINTS.length * STEPS}.0)).a * 8.0 + 0.1);
   if (own > level || (own >= 3.0 && tint > 4.5 && tint < 7.5)) { level = max(own, min(level, 4.0)); tint = 0.0; }
 
   gl_FragColor = vec4(table(colour, tint, level).rgb, 1.0);
@@ -168,9 +225,12 @@ export class LightPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipelin
   cones: Tex | null = null;
   surface: Tex | null = null;
   table: Tex | null = null;
+  fogMap: Tex | null = null;
   /** The player's picture this frame, or null while they are out of sight. */
   body: Phaser.GameObjects.Image | null = null;
   alarm = false;
+  /** Freezing fog: how much of it there is, how far it has drifted, and who it parts around. */
+  fog = 0; drift = 0; eyeX = 0; eyeY = 0;
   originX = 0; originY = 0; roomW = 1; roomH = 1;
 
   constructor(game: Phaser.Game) { super({ game, name: LightPipeline.KEY, fragShader: FRAG }); }
@@ -192,6 +252,9 @@ export class LightPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipelin
         this.set4f('uBodyUv', f.u0, f.v0, f.u1, f.v1);
         this.bindTexture(actor, 5);
       } else this.set4f('uBody', 0, 0, 0, 0);
+      this.set1i('uFogMap', this.fogMap ? 6 : 4);
+      this.set1f('uFog', this.fogMap ? this.fog : 0); this.set1f('uDrift', this.drift); this.set2f('uEye', this.eyeX, this.eyeY);
+      if (this.fogMap) this.bindTexture(this.fogMap, 6);
       this.bindTexture(this.light, 1); this.bindTexture(this.cones, 2); this.bindTexture(this.surface, 3); this.bindTexture(this.table, 4);
       this.gl.activeTexture(this.gl.TEXTURE0);
     }

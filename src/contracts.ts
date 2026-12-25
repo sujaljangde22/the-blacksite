@@ -154,6 +154,8 @@ export interface SceneData {
   /** Opens on the logs tab with this log showing when `log` is set. */
   wrist: { log?: string };
   pause: undefined;
+  /** Where on the screen the player wakes. */
+  intro: { x: number; y: number };
   caught: { by: string; zone: string };
   gameover: undefined;
   ending: { ending: 'surface' | 'blackout'; time: number; spotted: number; caught: number; logs: number };

@@ -14,9 +14,9 @@ import type { Keys } from '../input/Keys';
 import type { Hud } from './Hud';
 
 export interface GameStart { mode: 'new' | 'continue' | 'attract' }
-type Overlay = 'panel' | 'terminal' | 'keypad' | 'wrist' | 'pause' | 'caught' | 'gameover';
+type Overlay = 'intro' | 'panel' | 'terminal' | 'keypad' | 'wrist' | 'pause' | 'caught' | 'gameover';
 /** While these are open the world stands still. */
-const FREEZES = new Set<Overlay>(['wrist', 'pause', 'caught', 'gameover']);
+const FREEZES = new Set<Overlay>(['intro', 'wrist', 'pause', 'caught', 'gameover']);
 
 const FLAG_TOAST: Partial<Record<Flag, string>> = {
   linked: 'Grid linked. Every panel now controls the whole site',
@@ -60,6 +60,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.seasoned = this.state.visited.length > 2;
     this.registry.set('ui', this);
     this.keys.clear();
+    if (this.mode === 'new') this.world.wakeIn('hide-ward-gurney');
     this.buildViews();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.tearDown, this);
 
@@ -69,12 +70,12 @@ export class Game extends Phaser.Scene implements UiGame {
       this.app.audio.hum(0); this.app.audio.drones([]); this.app.audio.alarm(false);
       return;
     }
-    this.scene.launch('hud');
-    this.scene.bringToTop('hud');
     this.app.audio.music(this.state.escape ? 'escape' : 'game');
     document.addEventListener('visibilitychange', this.onHide);
-    void this.openCurtain();
-    if (this.mode === 'new') this.time.delayedCall(1400, () => this.hint('move', `${this.key('up')} ${this.key('left')} ${this.key('down')} ${this.key('right')}  Move`));
+    if (this.mode === 'continue') { this.showHud(); void this.openCurtain(); return; }
+    const c = this.cameras.main;
+    this.open('intro', { x: this.world.player.x + 8 - c.scrollX, y: this.world.player.y - 28 - c.scrollY });
+    const moving = this.time.addEvent({ delay: 300, loop: true, callback: () => { if (this.overlay || this.world.player.hiddenIn) return; moving.remove(); this.hint('move', `${this.key('up')} ${this.key('left')} ${this.key('down')} ${this.key('right')}  Move`); } });
   }
   private tearDown(): void {
     document.removeEventListener('visibilitychange', this.onHide);
@@ -98,6 +99,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.snapCamera();
     this.draw(0);
   }
+  private showHud(): void { this.scene.launch('hud'); this.scene.bringToTop('hud'); }
   private async openCurtain(): Promise<void> {
     this.busy = true;
     await this.views!.fx.shutter(false, 420);
@@ -193,7 +195,7 @@ export class Game extends Phaser.Scene implements UiGame {
     const o = this.world.room.objects.find((q) => q.id === id);
     return o ? this.at((o.x + 0.5) * TILE, (o.y + 0.5) * TILE) : { gain: 1, pan: 0 };
   }
-  private toast(text: string, kind: 'info' | 'item' | 'warn' | 'save'): void { (this.scene.get('hud') as Hud).toast(text, kind); }
+  private toast(text: string, kind: 'info' | 'item' | 'warn' | 'save'): void { if (this.scene.isActive('hud')) (this.scene.get('hud') as Hud).toast(text, kind); }
   private key(a: Action): string { return keyLabel(this.app.settings.keys[a][0]); }
   /** Said once, the first time it matters, and never to someone picking up a longer save. */
   private hint(id: string, text: string): void { if (!this.hints.has(id) && !this.seasoned) { this.hints.add(id); this.toast(text, 'info'); } }
@@ -324,13 +326,14 @@ export class Game extends Phaser.Scene implements UiGame {
     this.dropOverlay();
     this.overlay = o;
     this.keys.clear();
-    if (FREEZES.has(o) && o !== 'caught') this.app.audio.paused(true);
+    if (FREEZES.has(o) && o !== 'caught' && o !== 'intro') this.app.audio.paused(true);
     this.scene.launch(o, data);
     this.scene.bringToTop(o);
   }
   private dropOverlay(): void {
     if (!this.overlay) return;
     this.scene.stop(this.overlay);
+    if (this.overlay === 'intro') this.showHud();
     this.overlay = null;
     this.keys.clear();
     this.app.audio.paused(false);

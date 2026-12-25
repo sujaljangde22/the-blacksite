@@ -134,6 +134,8 @@ class PlayerView {
 
   /** The simulation only says that the player is hidden, so the climb in and out is staged here. */
   private trackHiding(p: PlayerSim, moved: number, dt: number): void {
+    // Already in there when the room was drawn, as when waking on the gurney: nothing to act out.
+    if (this.last === null) this.hidden = p.hiddenIn;
     if (p.hiddenIn !== this.hidden) {
       const spot = this.room.objects.find((o) => o.id === (p.hiddenIn ?? this.hidden));
       const to = spot ? { x: (spot.x + ('w' in spot ? spot.w : spot.kind === 'hide' && spot.style === 'gurney' ? 2 : 1) / 2) * TILE, y: (spot.y + 1) * TILE - 2 } : { x: p.x, y: p.y };

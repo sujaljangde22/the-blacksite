@@ -19,6 +19,7 @@ export class Hud extends Phaser.Scene {
   private app!: AppApi;
   private toasts: Toast[] = [];
   private waiting = 0;
+  private machine = false;
   private objective = '';
   private objectiveAge = 0;
   private prompt: HudView['prompt'] = null;
@@ -62,8 +63,9 @@ export class Hud extends Phaser.Scene {
     this.t += dt;
     if (v.objective !== this.objective) { this.objective = v.objective; this.objectiveAge = 0; }
     this.objectiveAge += dt;
-    // An open machine has its key hints down there, so only the newest message shows and the rest wait their turn.
-    this.waiting = ['panel', 'terminal', 'keypad'].some((k) => this.scene.isActive(k)) ? Math.max(0, this.toasts.length - 1) : 0;
+    // An open machine has its key hints down there, so only the newest message shows, on the bottom line, and the rest wait.
+    this.machine = ['panel', 'terminal', 'keypad'].some((k) => this.scene.isActive(k));
+    this.waiting = this.machine ? Math.max(0, this.toasts.length - 1) : 0;
     this.toasts.forEach((q, i) => { if (i >= this.waiting) q.t += dt; });
     this.toasts = this.toasts.filter((q) => q.t < TOAST_FOR[q.kind]);
     if (v.prompt?.text !== this.prompt?.text) this.promptAge = 0;
@@ -186,13 +188,15 @@ export class Hud extends Phaser.Scene {
 
   private drawToasts(): void {
     const p = this.p;
-    let y = 238;
+    let y = this.machine ? 256 : 238;
+    // Left of the most that can be carried.
+    const edge = this.machine ? 372 : 470;
     for (let i = this.toasts.length - 1; i >= this.waiting; i--) {
       const q = this.toasts[i], left = TOAST_FOR[q.kind] - q.t;
       const inn = ease(q.t * 5);
       const c: ColorName = q.kind === 'warn' ? 'amber3' : q.kind === 'save' ? 'mist' : 'bone';
       p.dissolve(Math.min(clamp(left * 3), 0.25 + inn), () => {
-        const x = 470 + Math.round((1 - inn) * 14);
+        const x = edge + Math.round((1 - inn) * 14);
         p.text(x, y, q.text, c, { align: 'right', edge: 'ink' });
         const mx = x - textWidth(q.text) - 13;
         const mark = q.kind === 'item' ? null : MARK[q.kind];
