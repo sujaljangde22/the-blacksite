@@ -53,8 +53,8 @@ function crate(p: Px, v: number): void {
     box(p, 1, 5, 15, 7, 12, STEEL);
     p.rect(3, 7, 11, 3, 'haze').hl(3, 7, 11, 'mist').vl(1, 5, 19, 'iron3').vl(15, 5, 19, 'iron1').hl(1, 16, 15, 'slate').hl(1, 17, 15, 'mist').rect(4, 15, 2, 4, 'bone').rect(11, 15, 2, 4, 'bone').set(4, 18, 'iron1').set(11, 18, 'iron1').rect(6, 20, 5, 2, 'red1');
   } else if (v === 2) { // folding plastic crate
-    box(p, 1, 6, 15, 6, 11, GREEN); p.rect(3, 7, 11, 4, 'black').dots('iron3', 4, 9, 7, 8, 10, 10).rect(5, 8, 3, 2, 'iron2').rect(9, 7, 4, 3, 'skin1');
-    for (let y = 14; y < 22; y += 3) for (let x = 3; x < 14; x += 3) p.rect(x, y, 2, 2, 'moss0');
+    box(p, 1, 6, 15, 6, 11, STEEL); p.rect(3, 7, 11, 4, 'black').dots('iron3', 4, 9, 7, 8, 10, 10).rect(5, 8, 3, 2, 'iron2').rect(9, 7, 4, 3, 'skin1');
+    for (let y = 14; y < 22; y += 3) for (let x = 3; x < 14; x += 3) p.rect(x, y, 2, 2, 'slate');
   } else { carton(p, 1, 6, 15, 7, 11, 1); p.line(8, 6, 3, 3, 'skin2').line(9, 6, 14, 3, 'skin2').hl(4, 4, 4, 'bone').hl(10, 4, 4, 'bone'); }
 }
 function crateStack(p: Px, v: number): void {

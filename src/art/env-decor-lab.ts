@@ -11,13 +11,13 @@ function bed(p: Px, v: number): void {
     p.rect(5, 8, 10, 6, 'bone').hl(5, 13, 10, 'mist').vl(14, 8, 6, 'mist').hl(7, 10, 5, 'frost').hl(8, 11, 5, 'mist').dots('iron3', 5, 13, 14, 13);
   }
   if (v === 0) {
-    p.rect(2, 16, 16, 15, 'moss1').hl(2, 16, 16, 'bone').hl(2, 17, 16, 'frost').hl(2, 18, 16, 'moss2').vl(2, 18, 13, 'moss2').vl(17, 18, 13, 'moss0');
-    p.line(6, 20, 9, 30, 'moss2').line(7, 20, 10, 30, 'moss0').line(13, 22, 12, 30, 'moss2').line(14, 22, 13, 30, 'moss0');
+    p.rect(2, 16, 16, 15, 'steel').hl(2, 16, 16, 'bone').hl(2, 17, 16, 'frost').hl(2, 18, 16, 'haze').vl(2, 18, 13, 'haze').vl(17, 18, 13, 'slate');
+    p.line(6, 20, 9, 30, 'haze').line(7, 20, 10, 30, 'slate').line(13, 22, 12, 30, 'haze').line(14, 22, 13, 30, 'slate');
   } else if (v === 1) { // thrown back in a hurry
     p.art(2, 15, [
       '......gggg......', '...ggGGGGGgg....', '..gGGGdGGGGGgg..', '.gGGdddGGGGGGGg.', '.GGdGGGGGddGGGGg', '.dGGGGGddGGGGGGG',
       '..dGGGGGGGGGdGGG', '...ddGGGGGGddGGG', '.....ddGGGGGGGGd', '.......dGGGGGGGd', '........dGGGGGdd', '.........dGGGGd.', '..........dGGGd.', '..........dGGdd.', '...........ddd..',
-    ], { g: 'moss2', G: 'moss1', d: 'moss0' });
+    ], { g: 'haze', G: 'steel', d: 'slate' });
   } else { // stripped, straps undone
     p.rect(3, 7, 14, 24, 'steel').vl(3, 7, 24, 'haze').vl(16, 8, 23, 'slate');
     for (const y of [12, 21]) p.hl(2, y, 16, 'amber1').hl(2, y + 1, 16, 'amber0').rect(8, y - 1, 4, 4, 'iron3').rect(9, y, 2, 2, 'amber0');

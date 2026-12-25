@@ -212,7 +212,7 @@ export function surfaceScene(): Reel {
           if (b > 0.5 && l.y > 176) p.rect(l.x + (Math.floor(t * 3 + l.x) % 3 === 0 ? 1 : 0), 191 + (l.x % 4), 1, 1, 'white');
         }
       }
-      if (t >= TURN) p.dither(196, 141, 220, 4, 'cyan', k * 5).dither(236, 135, 140, 6, 'cyan', k * 3);
+      if (t >= TURN) for (let j = 0; j < 9; j++) for (let x = 176; x < 436; x += 4) p.dither(x, 146 - j * 2, 4, 2, 'mist', k * (7 - j * 0.6) * Math.max(0, 1 - ((x - 306) / (128 - j * 8)) ** 2));
       // Red lamp on the church mast, on its own slow blink until it is not.
       p.px(284, 125, t >= TURN ? (k > 0.35 ? 'white' : 'slate') : t % 2.2 < 1.1 ? 'red2' : 'red1');
       // One car on the valley road.

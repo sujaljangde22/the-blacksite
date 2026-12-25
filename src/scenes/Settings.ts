@@ -83,7 +83,12 @@ export class SettingsScene extends Screen {
   protected press(k: Press): void {
     if (k === 'back' || k === 'pause') { this.leave(); return; }
     const list = this.col ? RIGHT : LEFT, ys = this.col ? RY : LY, other = this.col ? LY : RY;
-    if (k === 'up' || k === 'down') { this.go(this.col, (this.row + (k === 'up' ? list.length - 1 : 1)) % list.length); return; }
+    // Both columns are one long list, so every row can be reached with up and down alone.
+    if (k === 'up' || k === 'down') {
+      const next = this.row + (k === 'up' ? -1 : 1);
+      if (next < 0) this.go(1 - this.col, (this.col ? LEFT : RIGHT).length - 1); else if (next >= list.length) this.go(1 - this.col, 0); else this.go(this.col, next);
+      return;
+    }
     const r = this.here, cross = () => { const y = ys[this.row]; let best = 0; other.forEach((v, i) => { if (Math.abs(v - y) < Math.abs(other[best] - y)) best = i; }); this.go(1 - this.col, best); };
     if (k === 'left' || k === 'right') {
       const up = k === 'right';

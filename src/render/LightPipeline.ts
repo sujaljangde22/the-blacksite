@@ -124,7 +124,8 @@ void main() {
   vec4 C = cones(at);
   float mood = C.b > 0.2 ? 2.0 : C.g > 0.2 ? 1.0 : 0.0;
   float v = coneIn(C, mood);
-  if (v > 0.2 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
+  bool me = isPlayer(w, src);
+  if (!me && v > 0.2 && (isFloor || (isFace && up < 12.0 - d1 * 9.0) || isBlock)) {
     bool inner = v > 0.6;
     bool band = inner ? v > 0.85 : v > 0.4;
     float tone = 5.0 + mood;
@@ -147,8 +148,8 @@ void main() {
 
   // The player is always easy to find: never darker than painted, and in their own colours under alarm light and in cones.
   // Only the figure is lifted; the floor around it stays as dark as it is.
-  if (isPlayer(w, src)) {
-    if (level < 3.0 || (tint > 2.5 && tint != 4.0)) tint = 0.0;
+  if (me) {
+    if (level < 3.0 || tint == 3.0 || tint == 8.0) tint = 0.0;
     level = max(level, colour == ${NAMES.indexOf('iron2')}.0 ? 3.0 : 4.0); // iron2 is their hair in the dark
   }
 

@@ -229,7 +229,7 @@ function datapad(p: Px, state: 'unread' | 'blink' | 'read'): void { // 14x13
   p.hl(2, 9, 10, 'black');
 }
 /** Shelter tag. It glows faintly, and it is on every hiding place and nothing else. */
-function shelter(p: Px, x: number, y: number): void { p.rect(x - 1, y - 1, 7, 8, 'black').art(x, y, ['wwwww', 'wwbww', 'wbbbw', 'wwbww', 'wbwbw', 'wwwww'], { w: 'white', b: 'black' }); }
+function shelter(p: Px, x: number, y: number): void { p.art(x, y, ['wwwwwww', 'wwbbbww', 'wwbbbww', 'wwwwwww', 'wbbbbbw', 'wbbbbbw', 'ddddddd'], { w: 'white', b: 'black', d: 'iron2' }); }
 // Hiding places are always green, and open until you are inside.
 function locker(p: Px, pose: 'shut' | 'ajar' | 'wide' | 'eyes' | 'blink'): void { // 22x37
   const r = GREEN;
@@ -246,7 +246,7 @@ function locker(p: Px, pose: 'shut' | 'ajar' | 'wide' | 'eyes' | 'blink'): void 
   if (!inside) p.vl(12, 6, 29, r[0]).hl(2, 34, 11, r[3]);
   for (let j = 0; j < 4; j++) p.hl(4, 9 + j * 2, w - 4, 'black').hl(4, 10 + j * 2, w - 4, r[1]);
   p.rect(w - 3, 27, 2, 5, 'iron1').vl(w - 3, 27, 5, 'bone');
-  shelter(p, inside ? 6 : 5, 19);
+  shelter(p, inside ? 5 : 4, 18);
   if (inside) { p.rect(4, 11, 10, 3, 'black'); if (pose === 'eyes') p.rect(6, 12, 2, 1, 'white').rect(10, 12, 2, 1, 'white').set(7, 12, 'bone').set(11, 12, 'bone'); }
 }
 function gurney(p: Px, pose: 'empty' | 'in' | 'out' | 'lift'): void { // 38x30
@@ -261,7 +261,7 @@ function gurney(p: Px, pose: 'empty' | 'in' | 'out' | 'lift'): void { // 38x30
     const gap = Math.abs(x - 18);
     if ((pose === 'empty' || pose === 'lift') && gap < 5) p.vl(x, 15 + gap * 2, Math.max(0, y1 - 15 - gap * 2), 'black').set(x, 14 + gap * 2, 'bone');
   }
-  shelter(p, 27, 16);
+  shelter(p, 26, 15);
   p.vl(1, 5, 8, 'iron3').vl(36, 5, 8, 'iron2').hl(1, 5, 2, 'bone').hl(35, 5, 2, 'bone');
 }
 

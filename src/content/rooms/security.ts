@@ -92,14 +92,14 @@ export const security: RoomDef = {
   ],
   decor: [
     // Stair landing
-    { key: 'wallSign', x: 10, y: 21 }, { key: 'wallGauge', x: 19, y: 22 }, { key: 'floorStripe', x: 14, y: 27 },
+    { key: 'wallGauge', x: 19, y: 22 }, { key: 'floorStripe', x: 14, y: 27 },
     { key: 'bench', x: 17, y: 27 }, { key: 'plant', x: 12, y: 27 }, { key: 'floorArrow', x: 15, y: 24, flip: true }, { key: 'papers', x: 18, y: 24 },
     // Gate: glass, turnstile, glass
     { key: 'glassWall', x: 12, y: 21 }, { key: 'turnstile', x: 15, y: 21 }, { key: 'glassWall', x: 18, y: 21 },
     { key: 'glassWall', x: 12, y: 20 }, { key: 'glassWall', x: 18, y: 20 }, { key: 'floorStripe', x: 13, y: 19 }, { key: 'floorStripe', x: 16, y: 19 },
     // Cable room
     { key: 'serverRack', x: 4, y: 23 }, { key: 'serverRack', x: 5, y: 23 }, { key: 'serverRack', x: 4, y: 24 }, { key: 'serverRack', x: 5, y: 24 },
-    { key: 'wallCable', x: 2, y: 19 }, { key: 'wallPipes', x: 4, y: 19 }, { key: 'wallVent', x: 7, y: 20 }, { key: 'cables', x: 4, y: 22 }, { key: 'cables', x: 6, y: 26 }, { key: 'drain', x: 3, y: 25 },
+    { key: 'wallCable', x: 2, y: 19 }, { key: 'wallPipes', x: 4, y: 19 }, { key: 'cables', x: 4, y: 22 }, { key: 'cables', x: 6, y: 26 }, { key: 'drain', x: 3, y: 25 },
 
     // Waiting bay
     { key: 'bench', x: 5, y: 7 }, { key: 'plant', x: 8, y: 7 }, { key: 'poster', x: 5, y: 6 }, { key: 'clock', x: 6, y: 6 }, { key: 'poster', x: 7, y: 6 },
@@ -112,18 +112,18 @@ export const security: RoomDef = {
     // Hall: pillars and gun lockers break the view
     { key: 'pillar', x: 8, y: 12 }, { key: 'pillar', x: 8, y: 15 }, { key: 'pillar', x: 23, y: 12 },
     { key: 'gunLocker', x: 23, y: 15 }, { key: 'gunLocker', x: 25, y: 15 },
-    { key: 'wallScreens', x: 10, y: 8 }, { key: 'wallSign', x: 19, y: 8 }, { key: 'wallSign', x: 26, y: 9 }, { key: 'wallGauge', x: 23, y: 9 }, { key: 'wallVent', x: 28, y: 9 },
+    { key: 'wallScreens', x: 10, y: 8 }, { key: 'wallSign', x: 15, y: 8 }, { key: 'wallSign', x: 26, y: 8 }, { key: 'wallGauge', x: 24, y: 9 },
     { key: 'floorArrow', x: 26, y: 13 }, { key: 'floorArrow', x: 27, y: 14 }, { key: 'floorStripe', x: 27, y: 12 }, { key: 'stain', x: 10, y: 13 },
-    { key: 'crate', x: 22, y: 19 }, { key: 'puddle', x: 23, y: 18 },
+    { key: 'plant', x: 25, y: 10 }, { key: 'crate', x: 22, y: 19 }, { key: 'puddle', x: 23, y: 18 },
     // Evidence cage
     { key: 'cage', x: 17, y: 8 }, { key: 'cage', x: 18, y: 8 },
     { key: 'shelf', x: 16, y: 3 }, { key: 'fileCabinet', x: 20, y: 3 }, { key: 'gunLocker', x: 22, y: 3 }, { key: 'crate', x: 16, y: 6 }, { key: 'crate', x: 23, y: 6 },
-    { key: 'wallSign', x: 20, y: 1 }, { key: 'papers', x: 20, y: 5 },
+    { key: 'papers', x: 20, y: 5 },
 
     // Control room: racks screen the door, desks face the wall of screens
     ...[11, 12, 13, 14, 15].map((y) => ({ key: 'serverRack' as const, x: 42, y })),
     { key: 'wallScreens', x: 43, y: 5 }, { key: 'wallScreens', x: 46, y: 5 }, { key: 'wallScreens', x: 49, y: 5 }, { key: 'wallScreens', x: 53, y: 5 },
-    { key: 'clock', x: 52, y: 6 }, { key: 'wallSign', x: 39, y: 5 }, { key: 'wallCable', x: 56, y: 5 }, { key: 'fuseBox', x: 38, y: 6 },
+    { key: 'wallSign', x: 39, y: 5 }, { key: 'wallCable', x: 56, y: 5 }, { key: 'fuseBox', x: 38, y: 6 },
     { key: 'console', x: 45, y: 10 }, { key: 'console', x: 48, y: 10 }, { key: 'console', x: 53, y: 10 },
     { key: 'console', x: 45, y: 13 }, { key: 'console', x: 48, y: 13 }, { key: 'console', x: 53, y: 13 },
     { key: 'chair', x: 46, y: 11 }, { key: 'chair', x: 49, y: 11 }, { key: 'chair', x: 54, y: 11 }, { key: 'chair', x: 46, y: 14 }, { key: 'chair', x: 50, y: 14 }, { key: 'chair', x: 53, y: 14 },
@@ -134,21 +134,22 @@ export const security: RoomDef = {
     { key: 'cables', x: 41, y: 24 }, { key: 'cables', x: 44, y: 27 }, { key: 'puddle', x: 42, y: 28 },
     // Director's office
     { key: 'deskPc', x: 52, y: 24 }, { key: 'desk', x: 54, y: 24 }, { key: 'chair', x: 53, y: 23 }, { key: 'bookshelf', x: 50, y: 22 }, { key: 'fileCabinet', x: 56, y: 22 },
-    { key: 'plant', x: 57, y: 28 }, { key: 'plant', x: 50, y: 28 }, { key: 'poster', x: 51, y: 21 }, { key: 'clock', x: 56, y: 21 }, { key: 'papers', x: 55, y: 26 }, { key: 'stain', x: 52, y: 26 },
+    { key: 'plant', x: 57, y: 28 }, { key: 'plant', x: 50, y: 28 }, { key: 'papers', x: 55, y: 26 }, { key: 'stain', x: 52, y: 26 },
   ],
   drones: [
     // Round the guard booth. In the dark its lamp is the only light in the hall.
-    { id: 'porter-check', type: 'porter', zone: 'check', route: [[10, 16], [10, 11], [21, 11], [21, 16]] },
+    { id: 'porter-check', type: 'porter', zone: 'check', pause: 0.2, route: [[10, 16], [10, 11], [21, 11], [21, 16]] },
     // Round the desks, a look into the server hall, then back past the door.
     { id: 'orderly-control', type: 'orderly', zone: 'control', route: [[44, 8], [56, 8], [56, 16], [40, 16], [40, 20], [40, 9]] },
     // Escape only: circles the racks beside the hatch.
     { id: 'porter-cable-escape', type: 'porter', zone: 'check', route: [[3, 22], [6, 22], [6, 25], [3, 25]], escapeOnly: true },
   ],
   cameras: [
-    // Hall and cage door.
-    { id: 'cam-1', x: 14, y: 9, zone: 'check', angle: 65, sweep: 100, period: 11 },
-    // Laser terminal and corridor mouth. The terminal is clear for about two thirds of each sweep.
-    { id: 'cam-2', x: 25, y: 9, zone: 'check', angle: 80, sweep: 120, period: 10 },
+    // Each camera hangs over something solid: nobody can stand right under it, where a few pixels decide if it sees them.
+    // West side of the hall, over the locker.
+    { id: 'cam-1', x: 9, y: 9, zone: 'check', angle: 45, sweep: 100, period: 11 },
+    // Laser terminal and corridor mouth, not the cage door. The terminal is clear for about three quarters of each sweep.
+    { id: 'cam-2', x: 25, y: 9, zone: 'check', angle: 70, sweep: 80, period: 13 },
   ],
   lights: [
     { x: 14, y: 25, r: 6, zone: null, tint: 'cold', power: 0.45 },

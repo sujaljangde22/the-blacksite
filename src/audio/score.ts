@@ -75,7 +75,7 @@ const BED: readonly (readonly number[])[] = [[19, 24, 27], [20, 24, 32], [20, 25
 const CLUSTERS: readonly (readonly number[])[] = [[24, 25, 30], [24, 25, 30], [25, 26, 31], [24, 25, 30], [27, 28, 33], [25, 26, 31], [24, 25, 30], [22, 23, 28]];
 const game: Part[] = [
   {
-    name: 'bed', level: db(-27.5),
+    name: 'bed', level: db(-31.5),
     write: ({ k, t, rnd, play }) => {
       if (k % 128 === 0) {
         const i = (k / 128) % 4, a = k ? 5 : 2.5, h = k ? 11 : 13.5;

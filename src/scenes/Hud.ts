@@ -18,6 +18,7 @@ export class Hud extends Phaser.Scene {
   private ui!: UiGame;
   private app!: AppApi;
   private toasts: Toast[] = [];
+  private waiting = 0;
   private objective = '';
   private objectiveAge = 0;
   private prompt: HudView['prompt'] = null;
@@ -41,10 +42,10 @@ export class Hud extends Phaser.Scene {
     this.toasts = []; this.objective = ''; this.objectiveAge = 0; this.prompt = null; this.promptAge = 0; this.carried = 0;
     this.bolts = -1; this.boltFlash = 0; this.drawn = ''; this.t = 0;
     // Dithered dark that thins out in every direction, so it has no edge to read as a box.
-    const p = this.p, soft = (w: number, h: number, level: (x: number, y: number) => number) => p.bake(w, h, () => { for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) p.dither(x, y, 2, 2, 'ink', clamp(level(x, y)) * 14); });
+    const p = this.p, soft = (w: number, h: number, level: (x: number, y: number) => number) => p.bake(w, h, () => { for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) p.dither(x, y, 2, 2, 'ink', clamp(level(x, y)) * 12); });
     this.shade = {
       readout: soft(112, 52, (x, y) => 1.9 - Math.hypot(Math.max(0, x - 40) / 40, Math.max(0, 34 - y) / 18) * 1.25),
-      clock: soft(172, 64, (x, y) => 1.9 - Math.hypot(Math.max(0, Math.abs(x - 86) - 34) / 30, Math.max(0, y - 30) / 20) * 1.25),
+      clock: soft(172, 64, (x, y) => 1.35 - Math.hypot((x - 86) / 78, y / 58) * 1.35),
     };
   }
 
@@ -61,7 +62,9 @@ export class Hud extends Phaser.Scene {
     this.t += dt;
     if (v.objective !== this.objective) { this.objective = v.objective; this.objectiveAge = 0; }
     this.objectiveAge += dt;
-    this.toasts.forEach((q) => { q.t += dt; });
+    // An open machine has its key hints down there, so only the newest message shows and the rest wait their turn.
+    this.waiting = ['panel', 'terminal', 'keypad'].some((k) => this.scene.isActive(k)) ? Math.max(0, this.toasts.length - 1) : 0;
+    this.toasts.forEach((q, i) => { if (i >= this.waiting) q.t += dt; });
     this.toasts = this.toasts.filter((q) => q.t < TOAST_FOR[q.kind]);
     if (v.prompt?.text !== this.prompt?.text) this.promptAge = 0;
     this.prompt = v.prompt; this.promptAge += dt;
@@ -184,7 +187,7 @@ export class Hud extends Phaser.Scene {
   private drawToasts(): void {
     const p = this.p;
     let y = 238;
-    for (let i = this.toasts.length - 1; i >= 0; i--) {
+    for (let i = this.toasts.length - 1; i >= this.waiting; i--) {
       const q = this.toasts[i], left = TOAST_FOR[q.kind] - q.t;
       const inn = ease(q.t * 5);
       const c: ColorName = q.kind === 'warn' ? 'amber3' : q.kind === 'save' ? 'mist' : 'bone';

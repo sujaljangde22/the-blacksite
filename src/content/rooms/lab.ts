@@ -97,23 +97,23 @@ export const lab: RoomDef = {
   ],
   decor: [
     // foyer
-    { key: 'wallSign', x: 12, y: 5 }, { key: 'wallGauge', x: 9, y: 6 }, { key: 'wallPipes', x: 5, y: 5 }, { key: 'poster', x: 15, y: 6 }, { key: 'clock', x: 8, y: 5 },
+    { key: 'wallSign', x: 13, y: 5 }, { key: 'wallGauge', x: 8, y: 6 }, { key: 'wallPipes', x: 5, y: 5 }, { key: 'poster', x: 15, y: 6 }, { key: 'clock', x: 8, y: 5 },
     { key: 'floorStripe', x: 10, y: 8 }, { key: 'pillar', x: 7, y: 10 }, { key: 'pillar', x: 14, y: 10 }, { key: 'bench', x: 8, y: 11 }, { key: 'bench', x: 12, y: 11 },
     { key: 'plant', x: 3, y: 7 }, { key: 'trolley', x: 3, y: 12 }, { key: 'plant', x: 18, y: 7 }, { key: 'stain', x: 4, y: 9 }, { key: 'papers', x: 11, y: 10 },
     { key: 'turnstile', x: 20, y: 7 }, { key: 'turnstile', x: 20, y: 10 },
     // hall
-    { key: 'fuseBox', x: 25, y: 6 }, { key: 'wallCable', x: 23, y: 5 }, { key: 'wallSign', x: 26, y: 5 }, { key: 'cables', x: 24, y: 8 },
+    { key: 'fuseBox', x: 25, y: 6 }, { key: 'wallCable', x: 23, y: 5 }, { key: 'wallSign', x: 21, y: 5 }, { key: 'cables', x: 24, y: 8 },
     { key: 'glassWall', x: 30, y: 13 }, { key: 'glassWall', x: 30, y: 14 },
     { key: 'floorArrow', x: 26, y: 17 }, { key: 'bench', x: 22, y: 21 }, { key: 'wheelchair', x: 28, y: 22 }, { key: 'papers', x: 25, y: 20 }, { key: 'puddle', x: 26, y: 24 },
-    { key: 'crate', x: 22, y: 26 }, { key: 'barrel', x: 28, y: 26 }, { key: 'barrel', x: 28, y: 27 }, { key: 'wallVent', x: 23, y: 20 }, { key: 'poster', x: 22, y: 15 }, { key: 'trolley', x: 24, y: 19 }, { key: 'plant', x: 24, y: 13 }, { key: 'stain', x: 26, y: 21 },
+    { key: 'crate', x: 22, y: 26 }, { key: 'barrel', x: 28, y: 26 }, { key: 'barrel', x: 28, y: 27 }, { key: 'wallVent', x: 23, y: 20 }, { key: 'trolley', x: 24, y: 19 }, { key: 'plant', x: 24, y: 13 }, { key: 'stain', x: 26, y: 21 },
     // washroom
-    { key: 'sink', x: 3, y: 16 }, { key: 'sink', x: 7, y: 16 }, { key: 'wallPipes', x: 3, y: 14 }, { key: 'drain', x: 5, y: 18 }, { key: 'puddle', x: 6, y: 19 }, { key: 'poster', x: 8, y: 15 },
+    { key: 'sink', x: 3, y: 16 }, { key: 'sink', x: 7, y: 16 }, { key: 'wallPipes', x: 3, y: 14 }, { key: 'drain', x: 5, y: 18 }, { key: 'puddle', x: 6, y: 19 },
     // nurse station
     { key: 'cabinet', x: 12, y: 16 }, { key: 'fileCabinet', x: 11, y: 16 }, { key: 'desk', x: 12, y: 19 }, { key: 'deskPc', x: 14, y: 19 }, { key: 'chair', x: 13, y: 18 },
-    { key: 'clock', x: 14, y: 14 }, { key: 'wallScreens', x: 11, y: 14 }, { key: 'wallSign', x: 18, y: 14 }, { key: 'papers', x: 13, y: 21 }, { key: 'curtainRail', x: 11, y: 23 },
+    { key: 'clock', x: 14, y: 14 }, { key: 'papers', x: 13, y: 21 }, { key: 'curtainRail', x: 11, y: 23 },
     // bed bays
     { key: 'bed', x: 4, y: 23 }, { key: 'curtain', x: 6, y: 23 }, { key: 'bed', x: 8, y: 23 }, { key: 'monitorCart', x: 9, y: 23 }, { key: 'ivStand', x: 3, y: 23 },
-    { key: 'wallCable', x: 4, y: 21 }, { key: 'wallGauge', x: 8, y: 22 }, { key: 'wallSign', x: 6, y: 21 },
+    { key: 'wallCable', x: 4, y: 21 }, { key: 'wallSign', x: 6, y: 21 },
     { key: 'bed', x: 4, y: 32 }, { key: 'ivStand', x: 3, y: 32 }, { key: 'curtain', x: 6, y: 32 }, { key: 'bed', x: 8, y: 32 }, { key: 'monitorCart', x: 9, y: 33 }, { key: 'curtain', x: 10, y: 32 },
     { key: 'bed', x: 12, y: 32 }, { key: 'ivStand', x: 13, y: 33 }, { key: 'curtain', x: 14, y: 32 }, { key: 'bed', x: 16, y: 32 }, { key: 'cabinet', x: 18, y: 33 },
     { key: 'wheelchair', x: 19, y: 27 }, { key: 'fallenLight', x: 13, y: 29 }, { key: 'stain', x: 8, y: 30 }, { key: 'drain', x: 11, y: 26 }, { key: 'cables', x: 16, y: 30 },
@@ -124,7 +124,7 @@ export const lab: RoomDef = {
     // supply closet
     { key: 'cabinet', x: 45, y: 4 }, { key: 'cabinet', x: 47, y: 4 }, { key: 'crate', x: 45, y: 8 }, { key: 'wheelchair', x: 50, y: 8 }, { key: 'wheelchair', x: 49, y: 8 }, { key: 'puddle', x: 47, y: 6 },
     // corridor
-    { key: 'wallPipes', x: 42, y: 10 }, { key: 'poster', x: 38, y: 11 }, { key: 'wallVent', x: 49, y: 11 }, { key: 'wallSign', x: 51, y: 10 }, { key: 'wallSign', x: 55, y: 10 },
+    { key: 'wallPipes', x: 42, y: 10 }, { key: 'poster', x: 33, y: 11 }, { key: 'wallVent', x: 49, y: 11 }, { key: 'wallSign', x: 50, y: 10 },
     { key: 'cabinet', x: 43, y: 12 }, { key: 'monitorCart', x: 38, y: 12 }, { key: 'floorArrow', x: 50, y: 14 }, { key: 'floorStripe', x: 53, y: 12 }, { key: 'tank', x: 56, y: 12 }, { key: 'stain', x: 39, y: 13 },
     // west aisle
     { key: 'cabinet', x: 31, y: 16 }, { key: 'ivStand', x: 35, y: 19 }, { key: 'trolley', x: 34, y: 24 }, { key: 'floorStripe', x: 31, y: 18 }, { key: 'floorStripe', x: 31, y: 19 }, { key: 'puddle', x: 34, y: 21 },
@@ -132,12 +132,12 @@ export const lab: RoomDef = {
     { key: 'glassWall', x: 36, y: 20 }, { key: 'glassWall', x: 36, y: 21 }, { key: 'glassWall', x: 44, y: 20 }, { key: 'glassWall', x: 44, y: 21 },
     { key: 'bed', x: 40, y: 19 }, { key: 'monitorCart', x: 39, y: 19 }, { key: 'ivStand', x: 41, y: 19 }, { key: 'wallScreens', x: 38, y: 17 }, { key: 'wallGauge', x: 42, y: 18 }, { key: 'stain', x: 41, y: 21 },
     // test floor
-    { key: 'wallScreens', x: 37, y: 24 }, { key: 'wallGauge', x: 42, y: 25 }, { key: 'poster', x: 44, y: 25 }, { key: 'cabinet', x: 37, y: 26 }, { key: 'labBench', x: 42, y: 26 },
+    { key: 'poster', x: 49, y: 25 }, { key: 'cabinet', x: 37, y: 26 }, { key: 'labBench', x: 42, y: 26 },
     { key: 'labBench', x: 32, y: 33 }, { key: 'tank', x: 35, y: 32 }, { key: 'deskPc', x: 39, y: 33 }, { key: 'labBench', x: 46, y: 33 }, { key: 'cabinet', x: 53, y: 33 }, { key: 'tank', x: 56, y: 32 },
-    { key: 'tank', x: 40, y: 29 }, { key: 'drain', x: 47, y: 30 }, { key: 'floorArrow', x: 51, y: 28 }, { key: 'window', x: 50, y: 25 }, { key: 'wallSign', x: 56, y: 25 },
+    { key: 'tank', x: 40, y: 29 }, { key: 'drain', x: 47, y: 30 }, { key: 'floorArrow', x: 51, y: 28 }, { key: 'window', x: 50, y: 25 },
     // office
     { key: 'glassWall', x: 49, y: 19 }, { key: 'glassWall', x: 49, y: 20 }, { key: 'glassWall', x: 49, y: 21 }, { key: 'glassWall', x: 49, y: 22 }, { key: 'glassWall', x: 49, y: 23 }, { key: 'bookshelf', x: 54, y: 19 }, { key: 'plant', x: 57, y: 19 }, { key: 'deskPc', x: 56, y: 21 }, { key: 'chair', x: 57, y: 22 },
-    { key: 'fileCabinet', x: 57, y: 23 }, { key: 'cabinet', x: 51, y: 23 }, { key: 'papers', x: 53, y: 22 }, { key: 'poster', x: 54, y: 18 }, { key: 'clock', x: 55, y: 17 }, { key: 'wallCable', x: 56, y: 17 },
+    { key: 'fileCabinet', x: 57, y: 23 }, { key: 'cabinet', x: 51, y: 23 }, { key: 'papers', x: 53, y: 22 }, { key: 'poster', x: 50, y: 18 }, { key: 'wallCable', x: 56, y: 17 },
   ],
   drones: [
     { id: 'orderly-lab', type: 'orderly', zone: 'test', route: [[33, 14], [33, 28], [47, 28], [47, 21], [47, 14]] },

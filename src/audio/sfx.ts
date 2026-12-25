@@ -324,7 +324,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // A slow ticking sweep, left and right.
   moodSearch: {
-    level: -4.5, room: 0.12, hall: 0.2, max: 2, gap: 0.12,
+    level: -4, room: 0.12, hall: 0.2, max: 2, gap: 0.12,
     make(v) {
       for (let i = 0; i < 5; i++) {
         const side = v.pan(i % 2 ? 0.55 : -0.55), at = i * 0.27, f = i % 2 ? 2050 : 2700;
@@ -628,7 +628,7 @@ export const SFX: Record<SfxId, SfxDef> = {
       let t = v.rand(0.3, 0.42);
       for (let i = 0; i < 4; i++) {
         const g = v.rand(0.5, 1) * (1 - i * 0.17);
-        v.modal({ at: t, f: v.rand(430, 720), set: PLATE.slice(0, 5), d: v.rand(0.07, 0.16), g: 0.17 * g, spread: 0.05, into: side });
+        v.modal({ at: t, f: v.rand(430, 720), set: PLATE.slice(0, 5), d: v.rand(0.07, 0.16), g: 0.28 * g, spread: 0.05, into: side });
         v.noise({ at: t, f: 2600, q: 1.1, d: 0.01, g: 0.1 * g, into: side });
         t += v.rand(0.07, 0.21);
       }

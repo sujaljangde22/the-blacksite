@@ -86,6 +86,8 @@ export interface AudioApi {
   alarm(on: boolean): void;
   /** Muffles everything while paused. */
   paused(on: boolean): void;
+  /** 0..1, the slow story pulse as the hum and music are playing it now. */
+  readonly pulse: number;
 }
 
 // ------------------------------------------------------------ interface (scenes/, ui/)

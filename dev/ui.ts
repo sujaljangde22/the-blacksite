@@ -102,7 +102,7 @@ const played: string[] = [];
 const app: AppApi = {
   settings,
   audio: {
-    unlock: () => call('unlock'), volumes: () => { /* silent bench */ }, play: (id) => { played.push(id); }, music: (m) => call(`music ${m}`),
+    pulse: 0.5, unlock: () => call('unlock'), volumes: () => { /* silent bench */ }, play: (id) => { played.push(id); }, music: (m) => call(`music ${m}`),
     mood: () => { /* silent bench */ }, hum: () => { /* silent bench */ }, drones: () => { /* silent bench */ }, alarm: () => { /* silent bench */ }, paused: () => { /* silent bench */ },
   },
   saveSettings: () => call('saveSettings'),

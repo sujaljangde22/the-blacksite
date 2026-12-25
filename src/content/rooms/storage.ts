@@ -102,7 +102,7 @@ export const storage: RoomDef = {
   ],
   decor: [
     // Receiving vestibule
-    { key: 'wallSign', x: 8, y: 20 }, { key: 'clock', x: 5, y: 21 }, { key: 'wallGauge', x: 10, y: 21 },
+    { key: 'wallSign', x: 9, y: 20 }, { key: 'clock', x: 5, y: 21 }, { key: 'wallGauge', x: 10, y: 21 },
     { key: 'crate', x: 5, y: 27 }, { key: 'barrel', x: 10, y: 27 }, { key: 'floorArrow', x: 10, y: 25 },
     { key: 'papers', x: 8, y: 24 }, { key: 'stain', x: 6, y: 26 },
 
@@ -113,9 +113,9 @@ export const storage: RoomDef = {
     { key: 'shelf', x: 33, y: 27 }, { key: 'shelf', x: 37, y: 27 },
     // Returns alcove: the shelf hides the maglock from the lane
     { key: 'shelf', x: 17, y: 19 }, { key: 'crateStack', x: 13, y: 16 }, { key: 'fallenLight', x: 15, y: 17 },
-    { key: 'crate', x: 20, y: 16 }, { key: 'wallSign', x: 14, y: 14 }, { key: 'cables', x: 18, y: 17 },
+    { key: 'crate', x: 20, y: 16 }, { key: 'wallSign', x: 15, y: 14 }, { key: 'cables', x: 18, y: 17 },
     // North wall of the bay
-    { key: 'wallSign', x: 23, y: 18 }, { key: 'poster', x: 26, y: 19 }, { key: 'wallSign', x: 28, y: 18 },
+    { key: 'wallSign', x: 23, y: 18 }, { key: 'poster', x: 26, y: 19 }, { key: 'wallSign', x: 25, y: 18 },
     // Electrical alcove
     { key: 'wallCable', x: 36, y: 16 }, { key: 'fuseBox', x: 38, y: 17 }, { key: 'fuseBox', x: 39, y: 17 }, { key: 'fuseBox', x: 40, y: 17 }, { key: 'wallCable', x: 41, y: 16 },
     { key: 'cables', x: 38, y: 18 }, { key: 'papers', x: 41, y: 19 }, { key: 'barrel', x: 36, y: 18 }, { key: 'crate', x: 42, y: 18 },
@@ -138,19 +138,19 @@ export const storage: RoomDef = {
     { key: 'chain', x: 30, y: 22 }, { key: 'chain', x: 33, y: 22 }, { key: 'chain', x: 44, y: 24 }, { key: 'chain', x: 51, y: 24 },
     { key: 'chain', x: 23, y: 20 }, { key: 'chain', x: 17, y: 28 }, { key: 'chain', x: 47, y: 16 },
     // Reactor gate
-    { key: 'wallPipes', x: 45, y: 11 }, { key: 'wallSign', x: 48, y: 11 }, { key: 'wallSign', x: 52, y: 11 }, { key: 'wallPipes', x: 54, y: 11 },
-    { key: 'wallGauge', x: 49, y: 12 }, { key: 'wallGauge', x: 52, y: 12 },
+    { key: 'wallPipes', x: 45, y: 11 }, { key: 'wallPipes', x: 54, y: 11 },
+    { key: 'wallGauge', x: 53, y: 12 },
     { key: 'coolantTank', x: 45, y: 13 }, { key: 'coolantTank', x: 55, y: 13 },
     { key: 'floorStripe', x: 50, y: 13 }, { key: 'floorStripe', x: 48, y: 17 }, { key: 'floorStripe', x: 50, y: 17 }, { key: 'floorStripe', x: 52, y: 17 },
     { key: 'floorArrow', x: 50, y: 15 }, { key: 'floorArrow', x: 51, y: 15 },
     // Quartermaster
     { key: 'deskPc', x: 22, y: 6 }, { key: 'chair', x: 23, y: 7 }, { key: 'fileCabinet', x: 24, y: 6 }, { key: 'papers', x: 25, y: 8 },
     { key: 'glassWall', x: 22, y: 9 }, { key: 'glassWall', x: 23, y: 9 }, { key: 'glassWall', x: 24, y: 9 }, { key: 'glassWall', x: 25, y: 9 },
-    { key: 'clock', x: 24, y: 5 }, { key: 'poster', x: 26, y: 5 },
+    { key: 'clock', x: 25, y: 5 }, { key: 'poster', x: 26, y: 5 },
     // Cold Store
     { key: 'freezer', x: 31, y: 9 }, { key: 'freezer', x: 39, y: 9 }, { key: 'freezer', x: 41, y: 9 },
     { key: 'freezer', x: 24, y: 12 }, { key: 'freezer', x: 26, y: 12 }, { key: 'freezer', x: 35, y: 12 }, { key: 'freezer', x: 37, y: 12 },
-    { key: 'wallPipes', x: 31, y: 5 }, { key: 'wallVent', x: 35, y: 5 }, { key: 'wallGauge', x: 36, y: 6 }, { key: 'wallSign', x: 38, y: 5 }, { key: 'wallGauge', x: 42, y: 6 },
+    { key: 'wallPipes', x: 31, y: 5 }, { key: 'wallVent', x: 30, y: 5 }, { key: 'wallGauge', x: 36, y: 6 },
     { key: 'icePile', x: 22, y: 14 }, { key: 'icePile', x: 40, y: 14 }, { key: 'icePile', x: 38, y: 10 }, { key: 'barrel', x: 22, y: 13 },
     // Night office: someone lived here
     { key: 'desk', x: 10, y: 7 }, { key: 'chair', x: 10, y: 8 }, { key: 'bookshelf', x: 13, y: 7 }, { key: 'bookshelf', x: 15, y: 7 },

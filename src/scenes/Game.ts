@@ -52,7 +52,9 @@ export class Game extends Phaser.Scene implements UiGame {
     this.mode = data.mode;
     this.overlay = null; this.busy = false; this.views = null; this.attractClock = 0;
     this.hints.clear();
-    const opts = { relaxed: this.app.settings.senses === 'relaxed', onSave: this.mode === 'attract' ? undefined : storeSave };
+    const settings = this.app.settings;
+    // Read live, so changing it from the pause menu counts straight away.
+    const opts = { get relaxed() { return settings.senses === 'relaxed'; }, onSave: this.mode === 'attract' ? undefined : storeSave };
     const save = this.mode === 'continue' ? loadSave() : null;
     this.world = new World(ROOMS, save ?? { fresh: newState() }, opts);
     this.seasoned = this.state.visited.length > 2;
@@ -136,7 +138,7 @@ export class Game extends Phaser.Scene implements UiGame {
     v.actors.update({ time, dt, player, drones: w.drones, cameras: w.cameras, bolts: w.bolts });
     v.light.update({
       time, dt, zones: w.state.zones, since: w.since, grid: w.grid, gridVersion: w.grid.version, player, drones: w.drones, cameras: w.cameras,
-      alarm: w.alarm?.zone ?? null, escape: w.state.escape !== null, pulse: 0.5 + 0.5 * Math.sin((time * Math.PI * 2) / 4),
+      alarm: w.alarm?.zone ?? null, escape: w.state.escape !== null, pulse: this.app.audio.pulse,
     });
     v.fx.update(time, dt, player, w.state.zones);
   }
@@ -223,7 +225,12 @@ export class Game extends Phaser.Scene implements UiGame {
       case 'droneWake': play('droneWake', this.at(e.x, e.y)); fx.dust(e.x, e.y, 4); break;
       case 'droneLand': play('droneLand', this.at(e.x, e.y)); fx.dust(e.x, e.y, 5); break;
       case 'alarm': a.alarm(e.on); if (!e.on) this.hint('calm', 'They have lost you'); break;
-      case 'door': play(e.manual ? 'doorManual' : e.open ? 'door' : 'doorClose', this.atObj(e.id)); break;
+      case 'door': {
+        const o = w.room.objects.find((q) => q.id === e.id);
+        if (e.open && o?.kind === 'door' && o.card) play('unlock', this.atObj(e.id));
+        play(e.manual ? 'doorManual' : e.open ? 'door' : 'doorClose', this.atObj(e.id));
+        break;
+      }
       case 'denied': play('denied'); if (e.id === 'bolts') this.toast(e.text, 'warn'); break;
       case 'zone': this.zoneChanged(e.zone, e.on); break;
       case 'pickup':
@@ -241,7 +248,7 @@ export class Game extends Phaser.Scene implements UiGame {
       case 'machine': if (e.on) play('machine', this.atObj(e.id)); break;
       case 'switch': this.switched(e.action, e.id); break;
       case 'flag': { const t = FLAG_TOAST[e.flag]; if (t) this.toast(t, 'info'); if (e.flag === 'laser') play('laserOff'); if (e.flag === 'primed') play('primed'); break; }
-      case 'checkpoint': this.toast('Saved', 'save'); break;
+      case 'checkpoint': play('checkpoint'); this.toast('Saved', 'save'); break;
       case 'open':
         if (e.overlay === 'log') { play('log'); this.open('wrist', { log: e.id }); } else this.open(e.overlay, { id: e.id });
         break;
@@ -303,7 +310,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.busy = true;
     this.dropOverlay();
     const s = this.state.stats, a = this.app.audio;
-    a.alarm(false); a.play('shutter');
+    a.alarm(false); a.drones([]); a.play('ending'); a.play('shutter');
     await this.views!.fx.shutter(true, ending === 'surface' ? 900 : 600);
     clearSave();
     const data: SceneData['ending'] = { ending, time: s.time, spotted: s.spotted, caught: s.caught, logs: this.state.logs.length };
@@ -372,6 +379,8 @@ export class Game extends Phaser.Scene implements UiGame {
     this.app.audio.alarm(false);
     this.world.restart();
     this.world.drain();
+    // From the top, so the escape does not restart at its most frantic.
+    if (this.state.escape) this.app.audio.music('none');
     this.app.audio.music(this.state.escape ? 'escape' : 'game');
     this.buildViews();
     void this.openCurtain();

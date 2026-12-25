@@ -124,11 +124,11 @@ function spill(p: Px, cx: number, cy: number, rx: number, ry: number, seed: numb
 /** Old spills, long dry: blood, oil, rust water. They darken the floor rather than colour it. */
 function stain(p: Px, v: number): void {
   const c: C = v === 0 ? 'red0' : v === 1 ? 'coal' : 'amber0', mid = v === 1 ? 11 : 8;
-  // Dried edge a little heavier than the middle, worn away in patches.
-  spill(p, 13, 15, 11, 7, 60 + v, (e, x, y) => (noise(x, y, 5, 63 + v) > 0.74 ? (bayer(x, y, 4) ? c : null) : bayer(x, y, e < 0.14 ? 12 : mid) ? c : null));
-  spill(p, 26, 20, 3, 2, 64 + v, (_, x, y) => (bayer(x, y, 11) ? c : null));
-  for (let i = 0; i < 7; i++) p.set(4 + Math.floor(hash(i, 1, 66 + v) * 26), 5 + Math.floor(hash(i, 2, 66 + v) * 22), c);
-  if (v === 0) for (let j = 0; j < 4; j++) for (let x = 20; x < 32; x++) if (bayer(x, 14 + j, 9 - ((x - 20) >> 1)) && j !== 2) p.set(x, 14 + j, c); // something was moved
+  // Two overlapping pools, edges dried a little heavier than the middle, worn away in patches.
+  const dry = (e: number, x: number, y: number): C | null => (noise(x, y, 5, 63 + v) > 0.74 ? (bayer(x, y, 4) ? c : null) : bayer(x, y, e < 0.14 ? 12 : mid) ? c : null);
+  spill(p, 12, 14, 9, 6, 60 + v, dry);
+  spill(p, 19, 18, 9, 6, 70 + v, (e, x, y) => (p.has(x, y) ? null : dry(e, x, y)));
+  for (let i = 0; i < 9; i++) p.set(3 + Math.floor(hash(i, 1, 66 + v) * 26), 6 + Math.floor(hash(i, 2, 66 + v) * 20), c);
 }
 function puddle(p: Px, v: number): void {
   pool(p, 70 + v, 1, (e, x, y) => (e > 0.08 ? (y < 6 && e > 0.2 && (x + y * 2) % 13 < 5 ? 'steel' : 'navy') : 'slate'));

@@ -135,7 +135,8 @@ export const reactor: RoomDef = {
     // Close round the vessel, so that it does not hear the core door either.
     { id: 'porter-core', type: 'porter', zone: 'core', pause: 0.2, route: [[54, 17], [52, 21], [48, 23], [44, 21], [43, 17], [44, 12], [48, 10], [52, 12]] },
   ],
-  cameras: [{ id: 'cam-pump', x: 22, y: 3, zone: 'pump', angle: 110, sweep: 90, period: 9 }],
+  // Over the locker, so nobody can stand right under it. It watches the way to the terminal, not the terminal.
+  cameras: [{ id: 'cam-pump', x: 21, y: 3, zone: 'pump', angle: 110, sweep: 90, period: 9 }],
   lights: [
     { x: 7, y: 16, r: 5, zone: null, tint: 'cold', power: 0.45 },
     { x: 15, y: 16, r: 5, zone: 'pump', tint: 'cold' },

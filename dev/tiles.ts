@@ -3,6 +3,7 @@ import * as Phaser from 'phaser';
 import type { ObjState, RoomDef, RoomId, RoomObject, ZoneId } from '../src/core/types';
 import { TILE, VIEW_H, VIEW_W } from '../src/core/types';
 import { bakeEnvironment } from '../src/art/tiles';
+import { RoomMap } from '../src/art/env-map';
 import { RoomView } from '../src/entities/RoomView';
 import { DECOR } from '../src/core/types';
 import type { DecorKey } from '../src/core/types';
@@ -57,14 +58,22 @@ class Viewer extends Phaser.Scene {
       const b = { x: d.x * TILE + s.dx, y: d.y * TILE + s.dy, w: s.w, h: s.h, name: `${d.key} ${d.x},${d.y}` };
       (def.layer === 'wall' ? wall : front).push(b);
     }
-    for (const w of wall) {
+    const map = new RoomMap(this.room);
+    const cover = (w: B): [number, Set<string>] => {
       const by = new Set<string>(); let n = 0;
       for (let y = w.y; y < w.y + w.h; y++) for (let x = w.x; x < w.x + w.w; x++) {
-        const o = [...front, ...wall].find((c) => c !== w && x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
+        const o = [...front, ...wall].find((c) => c.name !== w.name && x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
         if (o) { n++; by.add(o.name); }
       }
-      const pc = Math.round(100 * n / (w.w * w.h));
-      if (pc > (w.name.startsWith('wallSign') ? 3 : 22)) console.log(`COVERED ${this.room.id} ${w.name} ${pc}% by ${[...by].join(' + ')}`);
+      return [Math.round(100 * n / (w.w * w.h)), by];
+    };
+    for (const w of wall) {
+      const [pc, by] = cover(w), [key, at] = w.name.split(' '), [tx, ty] = at.split(',').map(Number), def = DECOR[key as DecorKey];
+      const free = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].find((d) => {
+        for (let j = 0; j < def.h; j++) for (let i = 0; i < def.w; i++) if (!map.isFace(tx + d + i, ty + j)) return false;
+        return cover({ ...w, x: w.x + d * TILE })[0] === 0 && map.zoneAt(tx + d, ty + def.h + 1) === map.zoneAt(tx, ty + def.h + 1);
+      });
+      if (pc > (w.name.startsWith('wallSign') ? 3 : 22)) console.log(`COVERED ${this.room.id} ${w.name} ${pc}% by ${[...by].join(' + ')}  ->  ${free ? `x ${tx + free}` : 'no room'}`);
     }
   }
   /** Every variant of every piece, laid out in rows. ?only=bed,tank narrows it down. */
@@ -93,7 +102,7 @@ class Viewer extends Phaser.Scene {
   private state(oid: string, t: number, on: boolean): ObjState {
     const f = oid.split(':')[1] ?? '';
     const open = f.match(/o(\d+)/), loop = f.includes('~');
-    const s: ObjState = { open: loop ? Math.max(0, Math.min(1, 0.5 - 0.8 * Math.cos(t))) : open ? Number(open[1]) / 100 : num('open', 0), powered: on, active: on, used: false, locked: false, occupied: false, focus: false };
+    const s: ObjState = { open: loop ? Math.max(0, Math.min(1, 0.5 - 0.8 * Math.cos(t))) : open ? Number(open[1]) / 100 : num('open', 0), powered: on, active: on, used: q.has('used'), locked: false, occupied: false, focus: false };
     if (oid.includes(':')) Object.assign(s, { powered: f.includes('p'), active: f.includes('a'), used: f.includes('u'), locked: f.includes('l'), occupied: f.includes('h'), focus: f.includes('f') });
     return s;
   }

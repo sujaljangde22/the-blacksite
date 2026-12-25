@@ -74,8 +74,8 @@ export class Music {
         l.first = true;
         // From the next step, but never over notes already written before it was last switched off.
         l.next = Math.max(l.next, Math.ceil((t - this.track!.start) / STEP + 0.05));
-      } else l.offAt = t + 3;
-      for (const g of [l.dry, l.wet]) ease(g.gain, on ? 1 : 0, t, on ? 0.12 : 0.8);
+      } else l.offAt = t + 4;
+      for (const g of [l.dry, l.wet]) ease(g.gain, on ? 1 : 0, t, on ? 0.12 : 1.1);
     }
   }
 
