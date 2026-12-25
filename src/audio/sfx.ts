@@ -616,7 +616,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // The building shifts, a long way down. Meant to be felt under the escape music, not to interrupt it.
   rumble: {
-    level: -13, room: 0.06, hall: 0.3, max: 2, gap: 0.6, loose: 1.5,
+    level: -15.5, room: 0.06, hall: 0.3, max: 2, gap: 0.6, loose: 1.5,
     make(v) {
       const p = v.vary(0.1), roll = v.tremolo(6.5 * p, 0.6, { to: 3.4, glide: 1.4 });
       v.noise({ src: 'brown', type: 'lowpass', f: 95 * p, to: 58, q: 0.6, a: 0.32, h: 0.4, d: 1.3, g: 0.75, into: roll });

@@ -249,7 +249,7 @@ export class LightView implements LightViewApi {
       }
       if (amber) {
         lamps.push([shape, lamp(this.settings.reducedFlash
-          ? { x: l.x, y: l.y, r: l.r, amber: 0.5 + 0.12 * Math.sin(f.time * 1.2 + l.seed * 6) }
+          ? { x: l.x, y: l.y, r: l.r, amber: 0.4 + 0.1 * Math.sin(f.time * 1.2 + l.seed * 6) }
           : { x: l.x, y: l.y, r: l.r, amber: 1, blades: 2, phase: (f.time * 1.5 + l.seed * FULL) % FULL, duty: 0.2, between: 0 })]);
       }
     });

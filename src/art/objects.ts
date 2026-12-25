@@ -6,7 +6,6 @@ import { BLUE, CARD, DARK, ENAMEL, GREEN, IRON, NAVY, PAINT, STEEL, box, drum, p
 
 export const ROOM_IDS: RoomId[] = ['lab', 'storage', 'security', 'reactor', 'lift'];
 const DOOR: Record<RoomId, Ramp> = { lab: BLUE, storage: NAVY, security: STEEL, reactor: BLUE, lift: NAVY };
-const LOCKER: Record<RoomId, Ramp> = { lab: STEEL, storage: GREEN, security: BLUE, reactor: BLUE, lift: IRON };
 export type Lamp = 'off' | 'on' | 'lock';
 export const LAMPS: Lamp[] = ['off', 'on', 'lock'];
 const lampColours: Record<Lamp, [C, C]> = { off: ['iron0', 'iron1'], on: ['cyan', 'glow'], lock: ['amber2', 'amber3'] };
@@ -229,7 +228,11 @@ function datapad(p: Px, state: 'unread' | 'blink' | 'read'): void { // 14x13
   if (state === 'blink') p.rect(8, 5, 2, 2, 'glow');
   p.hl(2, 9, 10, 'black');
 }
-function locker(p: Px, r: Ramp, pose: 'shut' | 'ajar' | 'wide' | 'eyes' | 'blink'): void { // 22x37
+/** Shelter tag. It glows faintly, and it is on every hiding place and nothing else. */
+function shelter(p: Px, x: number, y: number): void { p.rect(x - 1, y - 1, 7, 8, 'black').art(x, y, ['wwwww', 'wwbww', 'wbbbw', 'wwbww', 'wbwbw', 'wwwww'], { w: 'white', b: 'black' }); }
+// Hiding places are always green, and open until you are inside.
+function locker(p: Px, pose: 'shut' | 'ajar' | 'wide' | 'eyes' | 'blink'): void { // 22x37
+  const r = GREEN;
   box(p, 1, 1, 16, 4, 31, r); p.hl(1, 35, 16, 'black');
   if (pose === 'wide' || pose === 'ajar') {
     p.rect(3, 6, 12, 28, 'black').hl(3, 6, 12, 'ink').hl(4, 9, 10, 'iron1').vl(7, 9, 3, 'iron2').line(7, 12, 5, 15, 'coal').line(7, 12, 10, 15, 'coal').rect(5, 15, 6, 9, 'coal').hl(3, 33, 12, r[3]);
@@ -237,20 +240,28 @@ function locker(p: Px, r: Ramp, pose: 'shut' | 'ajar' | 'wide' | 'eyes' | 'blink
     p.rect(x, 5, w, 30, r[2]).vl(x, 5, 30, r[1]).hl(x, 5, w, r[0]).vl(x + w - 1, 6, 29, r[3]).hl(x, 34, w, 'black').vl(x + (w >> 1), 9, 4, 'black');
     return;
   }
-  panel(p, 2, 6, 14, 28, r); for (let j = 0; j < 4; j++) p.hl(5, 9 + j * 2, 8, 'black').hl(5, 10 + j * 2, 8, r[1]);
-  p.rect(12, 20, 2, 5, 'iron1').vl(12, 20, 5, 'bone').rect(4, 20, 5, 3, 'bone').hl(5, 21, 3, 'iron2'); for (let j = 0; j < 2; j++) p.hl(5, 28 + j * 2, 8, r[3]);
-  if (pose === 'eyes' || pose === 'blink') { p.rect(4, 11, 10, 3, 'black'); if (pose === 'eyes') p.rect(6, 12, 2, 1, 'white').rect(10, 12, 2, 1, 'white').set(7, 12, 'bone').set(11, 12, 'bone'); }
+  const inside = pose !== 'shut', w = inside ? 14 : 11;
+  if (!inside) p.rect(2, 6, 14, 29, 'black').vl(15, 6, 29, r[3]);
+  panel(p, 2, 6, w, inside ? 28 : 29, r);
+  if (!inside) p.vl(12, 6, 29, r[0]).hl(2, 34, 11, r[3]);
+  for (let j = 0; j < 4; j++) p.hl(4, 9 + j * 2, w - 4, 'black').hl(4, 10 + j * 2, w - 4, r[1]);
+  p.rect(w - 3, 27, 2, 5, 'iron1').vl(w - 3, 27, 5, 'bone');
+  shelter(p, inside ? 6 : 5, 19);
+  if (inside) { p.rect(4, 11, 10, 3, 'black'); if (pose === 'eyes') p.rect(6, 12, 2, 1, 'white').rect(10, 12, 2, 1, 'white').set(7, 12, 'bone').set(11, 12, 'bone'); }
 }
 function gurney(p: Px, pose: 'empty' | 'in' | 'out' | 'lift'): void { // 38x30
   for (const x of [4, 31]) p.vl(x, 17, 9, 'iron3').vl(x + 1, 17, 9, 'iron1').rect(x - 1, 26, 4, 3, 'iron0').set(x, 27, 'iron3'); p.hl(5, 22, 27, 'iron2').hl(5, 23, 27, 'iron0');
   p.rect(1, 12, 36, 6, 'iron2').hl(1, 12, 36, 'bone').hl(1, 17, 36, 'iron0').rect(2, 7, 34, 7, 'mist').hl(2, 7, 34, 'frost').hl(2, 13, 34, 'haze').rect(3, 6, 8, 6, 'bone').hl(3, 11, 8, 'haze').vl(10, 7, 4, 'mist');
-  // The sheet hangs almost to the floor, which is what makes this a hiding place.
+  // A green drape hangs almost to the floor. Its front is parted until someone is under it.
   const top = (x: number): number => pose === 'empty' ? 7 : pose === 'lift' ? 4 - Math.round(3 * Math.sin((x - 9) / 8)) : Math.round(7 - (x < 18 ? 5 * Math.sin((x - 8) / 10 * Math.PI) ** 2 : 3.6 * Math.sin((x - 16) / 18 * Math.PI) ** 2) - (pose === 'out' ? 1 : 0));
   for (let x = pose === 'empty' ? 12 : 7; x < 36; x++) {
-    const y0 = Math.max(1, top(x)), y1 = 23 + [0, 1, 1, 0, 0, -1, 0, 1][x & 7], f = (x * 5) % 11;
-    p.vl(x, y0, y1 - y0, 'frost').set(x, y0, 'bone').vl(x, 14, y1 - 14, f < 2 ? 'haze' : f < 6 ? 'mist' : 'frost').set(x, y1 - 1, 'haze').set(x, 13, 'mist');
-    if (pose !== 'empty' && x % 7 === 3) p.vl(x, y0 + 3, 4, 'mist');
+    const y0 = Math.max(1, top(x)), y1 = 26 + [0, 1, 1, 0, 0, -1, 0, 1][x & 7], f = (x * 5) % 11;
+    p.vl(x, y0, y1 - y0, 'moss2').set(x, y0, 'bone').vl(x, 14, y1 - 14, f < 2 ? 'moss0' : f < 6 ? 'moss1' : 'moss2').set(x, y1 - 1, 'moss0').set(x, 13, 'moss1');
+    if (pose !== 'empty' && x % 7 === 3) p.vl(x, y0 + 3, 4, 'moss1');
+    const gap = Math.abs(x - 18);
+    if ((pose === 'empty' || pose === 'lift') && gap < 5) p.vl(x, 15 + gap * 2, Math.max(0, y1 - 15 - gap * 2), 'black').set(x, 14 + gap * 2, 'bone');
   }
+  shelter(p, 27, 16);
   p.vl(1, 5, 8, 'iron3').vl(36, 5, 8, 'iron2').hl(1, 5, 2, 'bone').hl(35, 5, 2, 'bone');
 }
 
@@ -343,8 +354,8 @@ export function addObjects(a: Atlas): void {
   }
   for (const r of ROOM_IDS) {
     put(`slabEnd/${r}`, 10, 32, (p) => slabEnd(p, DOOR[r]));
-    for (const s of ['shut', 'ajar', 'wide', 'eyes', 'blink'] as const) put(`locker/${r}/${s}`, 22, 37, (p) => locker(p, LOCKER[r], s), true);
   }
+  for (const s of ['shut', 'ajar', 'wide', 'eyes', 'blink'] as const) put(`locker/${s}`, 22, 37, (p) => locker(p, s), true);
   put('jamb', 5, 33, jamb);
   put('lintel/plain', 40, 9, (p) => { lintel(p, 40, 'off'); p.rect(10, 2, 20, 5, 'iron1').rect(12, 3, 16, 3, 'amber1').hl(12, 3, 16, 'skin2'); for (let x = 13; x < 27; x += 4) p.line(x, 5, x + 2, 3, 'black'); });
   for (let t = 0; t < 4; t++) put(`wheelDoor/${t}`, 32, 31, (p) => wheelDoor(p, t));

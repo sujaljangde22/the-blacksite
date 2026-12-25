@@ -27,6 +27,8 @@ export class Hud extends Phaser.Scene {
   private bolts = 0;
   private boltFlash = 0;
   private drawn = '';
+  /** Soft shade behind the readout and the clock, so both read on pale floor and on black. */
+  private shade!: { readout: HTMLCanvasElement; clock: HTMLCanvasElement };
   private t = 0;
 
   constructor() { super('hud'); }
@@ -38,6 +40,12 @@ export class Hud extends Phaser.Scene {
     this.p = new Paint(this);
     this.toasts = []; this.objective = ''; this.objectiveAge = 0; this.prompt = null; this.promptAge = 0; this.carried = 0;
     this.bolts = -1; this.boltFlash = 0; this.drawn = ''; this.t = 0;
+    // Dithered dark that thins out in every direction, so it has no edge to read as a box.
+    const p = this.p, soft = (w: number, h: number, level: (x: number, y: number) => number) => p.bake(w, h, () => { for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) p.dither(x, y, 2, 2, 'ink', clamp(level(x, y)) * 14); });
+    this.shade = {
+      readout: soft(112, 52, (x, y) => 1.9 - Math.hypot(Math.max(0, x - 40) / 40, Math.max(0, 34 - y) / 18) * 1.25),
+      clock: soft(172, 64, (x, y) => 1.9 - Math.hypot(Math.max(0, Math.abs(x - 86) - 34) / 30, Math.max(0, y - 30) / 20) * 1.25),
+    };
   }
 
   /** Short message at the lower right. The same words are never stacked twice. */
@@ -134,6 +142,7 @@ export class Hud extends Phaser.Scene {
   private instrument(v: HudView): void {
     const p = this.p, x = 10, base = 261;
     const pool = (c: ColorName, grow: number) => { p.rect(x + 3 - grow, base - 2, 11 + 2 * grow, 1, c).rect(x + 1 - grow, base - 1, 15 + 2 * grow, 1, c).rect(x - grow, base, 17 + 2 * grow, 1, c).rect(x + 1 - grow, base + 1, 15 + 2 * grow, 1, c).rect(x + 3 - grow, base + 2, 11 + 2 * grow, 1, c); };
+    p.stamp(this.shade.readout, 0, 218);
     pool('ink', 1); p.rect(x + 3, base - 3, 11, 7, 'ink');
     if (v.hidden) {
       // Shut behind slats.
@@ -156,7 +165,7 @@ export class Hud extends Phaser.Scene {
     const tiles = this.carried / 16;
     for (let i = 0; i < ARCS; i++) {
       const ax = x + 25 + i * 7, r = 2 + i, cy = base - 12, f = tiles - i;
-      const on = f > 0.2, c: ColorName = f > 0.75 ? 'white' : on ? 'mist' : 'steel';
+      const on = f > 0.2, c: ColorName = f > 0.75 ? 'white' : on ? 'mist' : 'haze';
       const arc = (dx: number, dy: number, col: ColorName) => p.rect(ax + 1 + dx, cy - r + 1 + dy, on ? 2 : 1, 2 * r - 1, col).rect(ax + dx, cy - r + dy, on ? 2 : 1, 1, col).rect(ax + dx, cy + r + dy, on ? 2 : 1, 1, col);
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) arc(dx, dy, 'ink');
       arc(0, 0, c);
@@ -202,6 +211,7 @@ export class Hud extends Phaser.Scene {
     const main = `${m}:${String(r).padStart(2, '0')}`;
     const w = textWidth(main, FONT.big), w2 = textWidth('0', FONT.head) + 5;
     const x = 240 - Math.floor((w + w2) / 2);
+    p.stamp(this.shade.clock, 154, 0);
     p.text(x, 9, main, c, { font: FONT.big, edge: 'ink' });
     p.text(x + w + 2, 9 + 24 - 15, `.${tenth}`, late ? 'red2' : 'mist', { font: FONT.head, edge: 'ink' });
     if (lift === null) p.text(240, 38, 'until the lift seals', late ? 'red3' : 'mist', { align: 'center', edge: 'ink' });

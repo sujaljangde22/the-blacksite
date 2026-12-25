@@ -114,7 +114,7 @@ void main() {
   float amber = there.g < 0.2 ? there.g / 0.06 : 0.0;
   if (amber > 0.0 && L.a < 0.05 && amber > tidy(d2) * 0.45 + (level > 2.5 ? 0.12 : 0.0)) {
     tint = 8.0;
-    level = clamp(level, 2.0, 3.0);
+    level = clamp(level, 2.0, 4.0);
   }
 
   // Detection cones. On a wall they only spill a little way up from where they meet it.

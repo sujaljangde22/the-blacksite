@@ -4,7 +4,7 @@ import type { SceneData } from '../contracts';
 import type { ColorName } from '../art/palette';
 import { sides, type Board } from '../core/circuit';
 import { clamp, ease, easeInOut, FONT, Overlay, plate, type Press } from '../ui/kit';
-import { grain } from '../ui/paint';
+import { grain, textWidth } from '../ui/paint';
 
 const CELL = 28;
 const TURN = 0.13;
@@ -94,7 +94,8 @@ export class Terminal extends Overlay {
     const w = bw + 48, h = bh + 62;
     const x = 470 - w + Math.round((1 - ease(this.t * 6)) * (w + 20)), y = Math.round((270 - h - 14) / 2);
     plate(p, x, y, w, h, 11);
-    p.text(x + 16, y + 7, this.title, 'mist', { font: FONT.head });
+    const wide = textWidth(this.title, FONT.head) > w - 32; // A long name drops to the small face rather than run off the plate.
+    p.text(x + 16, y + (wide ? 12 : 7), this.title, 'mist', { font: wide ? FONT.text : FONT.head });
     p.rect(x + 14, y + 26, w - 28, 1, 'iron2');
 
     // Glass over the board.

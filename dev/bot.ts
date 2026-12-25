@@ -176,7 +176,10 @@ export class Bot {
     this.log.push(`  blackout: ${z}`);
   }
   async solve(id: string): Promise<void> {
+    // Find a moment with enough quiet to work in.
+    this.linger = 6;
     await this.use(id, 'Use terminal');
+    this.linger = 1;
     const t = this.w.terminal(id), want = solution(t.terminal);
     for (let i = 0; i < want.length; i++) for (let k = 0; k < 4 && this.w.terminal(id).turns[i] !== want[i] && !this.w.terminal(id).solved; k++) { this.w.turnTile(id, i); await this.wait(0.05); }
     if (!this.w.terminal(id).solved) this.fail(`${id} not solved`);

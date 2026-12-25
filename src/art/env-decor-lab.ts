@@ -32,14 +32,14 @@ function bed(p: Px, v: number): void {
 function curtain(p: Px, v: number): void {
   for (let y = 1; y < 24; y++) {
     const q = (y + v * 3) % 8;
-    p.hl(5, y, 7, 'moss1').set(5, y, q < 5 ? 'moss2' : 'moss1').set(6, y, q < 4 ? 'moss2' : 'moss1').set(11, y, 'moss0').set(10, y, q > 5 ? 'moss0' : 'moss1');
+    p.hl(5, y, 7, 'haze').set(5, y, q < 5 ? 'mist' : 'haze').set(6, y, q < 4 ? 'mist' : 'haze').set(11, y, 'steel').set(10, y, q > 5 ? 'steel' : 'haze');
     p.set(8, y, 'bone').set(9, y, 'iron1');
     if (q === 7) p.set(7, y, 'iron2');
   }
-  const fold: C[] = ['moss1', 'moss2', 'bone', 'moss2', 'moss1', 'moss0', 'moss1', 'moss2', 'moss1', 'moss0'];
+  const fold: C[] = ['haze', 'mist', 'bone', 'mist', 'haze', 'steel', 'haze', 'mist', 'haze', 'steel'];
   for (let i = 0; i < 10; i++) p.vl(3 + i, 24, 25 + [0, 1, 1, 1, 0, 0, 1, 2, 1, 0][i], fold[i]);
-  p.hl(3, 24, 10, 'moss2').hl(3, 23, 10, 'iron3').hl(3, 31, 10, 'moss1').shade(3, 44, 10, 6, 1, 6);
-  if (v === 1) p.rect(9, 40, 3, 8, 'moss0').line(8, 41, 9, 48, 'black');
+  p.hl(3, 24, 10, 'mist').hl(3, 23, 10, 'iron3').hl(3, 31, 10, 'haze').shade(3, 44, 10, 6, 1, 6);
+  if (v === 1) p.rect(9, 40, 3, 8, 'steel').line(8, 41, 9, 48, 'black');
 }
 function curtainRail(p: Px, v: number): void {
   for (const x of [1, 47]) p.vl(x, 1, 38, 'bone').vl(x + 1, 1, 38, 'iron2').hl(x - 1, 38, 4, 'iron2').hl(x - 1, 39, 4, 'iron1');
@@ -48,11 +48,11 @@ function curtainRail(p: Px, v: number): void {
   for (let i = 3; i < 47; i++) {
     if (i >= gap[0] && i <= gap[1]) continue;
     const near = i < gap[0] ? gap[0] - i : i - gap[1], f = near < 9 ? (i * 2) % 6 : (i + (i >> 4)) % 9;
-    const c: C = near < 9 ? (['moss1', 'moss2', 'moss2', 'moss1', 'moss0', 'moss0'] as C[])[f] : (['moss1', 'moss2', 'bone', 'moss2', 'moss2', 'moss1', 'moss1', 'moss0', 'moss1'] as C[])[f];
+    const c: C = near < 9 ? (['haze', 'mist', 'mist', 'haze', 'steel', 'steel'] as C[])[f] : (['haze', 'mist', 'bone', 'mist', 'mist', 'haze', 'haze', 'steel', 'haze'] as C[])[f];
     p.vl(i, 4, 31 + (f === 2 || f === 3 ? 1 : 0), c);
     if (i % 6 === 1) p.set(i, 3, 'bone').set(i, 4, 'iron1');
   }
-  for (let i = 3; i < 47; i++) if (p.has(i, 30)) { p.shade(i, 30, 1, 5, 1, 7).shade(i, 4, 1, 2, 1, 8); if (i % 9 !== 2) p.set(i, 11, 'moss1'); }
+  for (let i = 3; i < 47; i++) if (p.has(i, 30)) { p.shade(i, 30, 1, 5, 1, 7).shade(i, 4, 1, 2, 1, 8); if (i % 9 !== 2) p.set(i, 11, 'haze'); }
 }
 
 function ivStand(p: Px, v: number): void {

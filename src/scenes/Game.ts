@@ -55,6 +55,7 @@ export class Game extends Phaser.Scene implements UiGame {
     const opts = { relaxed: this.app.settings.senses === 'relaxed', onSave: this.mode === 'attract' ? undefined : storeSave };
     const save = this.mode === 'continue' ? loadSave() : null;
     this.world = new World(ROOMS, save ?? { fresh: newState() }, opts);
+    this.seasoned = this.state.visited.length > 2;
     this.registry.set('ui', this);
     this.keys.clear();
     this.buildViews();
@@ -115,6 +116,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.keys.endFrame();
     for (const e of this.world.drain()) this.handle(e);
     if (!frozen && this.state.escape) this.tremors();
+    if (!frozen) this.teach();
     this.moveCamera(dt);
     this.draw(frozen ? 0 : dt);
     this.voices();
@@ -191,7 +193,13 @@ export class Game extends Phaser.Scene implements UiGame {
   }
   private toast(text: string, kind: 'info' | 'item' | 'warn' | 'save'): void { (this.scene.get('hud') as Hud).toast(text, kind); }
   private key(a: Action): string { return keyLabel(this.app.settings.keys[a][0]); }
-  private hint(id: string, text: string): void { if (!this.hints.has(id)) { this.hints.add(id); this.toast(text, 'info'); } }
+  /** Said once, the first time it matters, and never to someone picking up a longer save. */
+  private hint(id: string, text: string): void { if (!this.hints.has(id) && !this.seasoned) { this.hints.add(id); this.toast(text, 'info'); } }
+  private seasoned = false;
+  private teach(): void {
+    const w = this.world, p = w.player;
+    if (p.lit && w.drones.some((d) => d.active && Math.hypot(d.x - p.x, d.y - p.y) < 230)) this.hint('light', 'In shadow they see half as far');
+  }
 
   private handle(e: GameEvent): void {
     const a = this.app.audio, fx = this.views!.fx, w = this.world;
@@ -207,7 +215,7 @@ export class Game extends Phaser.Scene implements UiGame {
         if (e.move === 'run') fx.dust(w.player.x, w.player.y, 1);
         break;
       case 'mood':
-        if (e.mood === 'suspicious') play('moodSuspicious', this.at(e.x, e.y));
+        if (e.mood === 'suspicious') { play('moodSuspicious', this.at(e.x, e.y)); this.hint('sight', 'It has noticed something. Break its line of sight'); }
         else if (e.mood === 'search') play('moodSearch', this.at(e.x, e.y));
         else if (e.mood === 'chase') { play('moodChase'); fx.shake(3, 220); } else if (e.mood === 'return') play('moodReturn', this.at(e.x, e.y));
         break;
@@ -225,7 +233,7 @@ export class Game extends Phaser.Scene implements UiGame {
         if (e.item === 'wedge') this.hint('wedge', 'Use the wedge on an open powered door');
         if (e.item === 'fuse') this.toast('One more feed, once the grid is linked', 'info');
         break;
-      case 'hide': play(e.entered ? 'hideIn' : 'hideOut'); break;
+      case 'hide': play(e.entered ? 'hideIn' : 'hideOut'); if (e.entered) this.hint('hide', 'Safe, unless one saw you get in'); break;
       case 'wedge': play('hideIn'); this.toast('Door wedged', 'info'); break;
       case 'duct': play('duct'); break;
       case 'throw': play('throw'); break;

@@ -37,6 +37,7 @@ class Viewer extends Phaser.Scene {
     this.view = new RoomView(this, this.room);
     console.log(`sprites ${Math.round(t1 - t0)} ms, room ${Math.round(performance.now() - t1)} ms`);
     if (page === 'decor') this.catalogue();
+    if (q.has('check')) this.covered();
     const cam = this.cameras.main, z = num('z', 1);
     cam.setZoom(z).setOrigin(0, 0).setScroll(num('x', 0) * TILE, num('y', 0) * TILE);
     if (q.has('dark')) this.add.rectangle(0, 0, 4000, 4000, 0x3a5368).setOrigin(0).setDepth(5000).setBlendMode(Phaser.BlendModes.MULTIPLY);
@@ -45,6 +46,26 @@ class Viewer extends Phaser.Scene {
       cam.scrollX += k === 'ArrowRight' ? step : k === 'ArrowLeft' ? -step : 0;
       cam.scrollY += k === 'ArrowDown' ? step : k === 'ArrowUp' ? -step : 0;
     });
+  }
+  /** ?check=1 lists wall pieces that something else hides, with how much of each is covered. */
+  private covered(): void {
+    type B = { x: number; y: number; w: number; h: number; name: string };
+    const inner = this.view as unknown as { objects: { id: string; view: { box: B } }[] }, front: B[] = inner.objects.map((o) => ({ ...o.view.box, name: o.id })), wall: B[] = [];
+    for (const d of this.room.decor) {
+      const def = DECOR[d.key], s = DECOR_SPRITES[d.key]?.[0];
+      if (!s || def.layer === 'floor') continue;
+      const b = { x: d.x * TILE + s.dx, y: d.y * TILE + s.dy, w: s.w, h: s.h, name: `${d.key} ${d.x},${d.y}` };
+      (def.layer === 'wall' ? wall : front).push(b);
+    }
+    for (const w of wall) {
+      const by = new Set<string>(); let n = 0;
+      for (let y = w.y; y < w.y + w.h; y++) for (let x = w.x; x < w.x + w.w; x++) {
+        const o = [...front, ...wall].find((c) => c !== w && x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
+        if (o) { n++; by.add(o.name); }
+      }
+      const pc = Math.round(100 * n / (w.w * w.h));
+      if (pc > (w.name.startsWith('wallSign') ? 3 : 22)) console.log(`COVERED ${this.room.id} ${w.name} ${pc}% by ${[...by].join(' + ')}`);
+    }
   }
   /** Every variant of every piece, laid out in rows. ?only=bed,tank narrows it down. */
   private catalogue(): void {

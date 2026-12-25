@@ -94,8 +94,8 @@ function machine(st: Stage, o: MachineObj): ObjView {
 }
 
 function hide(st: Stage, o: HideObj): ObjView {
-  const id = st.room.id, X = o.x * TILE, base = (o.y + 1) * TILE, lock = o.style === 'locker';
-  const i = st.add(lock ? `locker/${id}/shut` : 'gurney/empty', X - (lock ? 1 : 3), 0, DEPTH.stand + base);
+  const X = o.x * TILE, base = (o.y + 1) * TILE, lock = o.style === 'locker';
+  const i = st.add(lock ? 'locker/shut' : 'gurney/empty', X - (lock ? 1 : 3), 0, DEPTH.stand + base);
   i.y = base - i.height;
   castShadow(st.shadow, X, o.y * TILE, lock ? 16 : 32, 16, lock ? 'block' : 'light');
   let was: boolean | null = null, move = 0;
@@ -106,7 +106,7 @@ function hide(st: Stage, o: HideObj): ObjView {
       if (was !== null && was !== s.occupied) move = 0.36;
       was = s.occupied; move = Math.max(0, move - f.dt);
       const mid = move > 0.28 || move > 0 && move < 0.09, t = (f.time + offset) % 3.1;
-      if (lock) show(i, `locker/${id}/${move > 0 ? (mid ? 'ajar' : 'wide') : !s.occupied ? 'shut' : t < 0.14 || t > 1.9 && t < 2.02 ? 'blink' : 'eyes'}`);
+      if (lock) show(i, `locker/${move > 0 ? (mid ? 'ajar' : 'wide') : !s.occupied ? 'shut' : t < 0.14 || t > 1.9 && t < 2.02 ? 'blink' : 'eyes'}`);
       else show(i, `gurney/${move > 0 ? 'lift' : !s.occupied ? 'empty' : t % 1.55 < 0.8 ? 'in' : 'out'}`);
     },
   };

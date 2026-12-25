@@ -17,7 +17,11 @@ const ITEM: Record<ItemId, readonly string[]> = { card1: CARD1, card2: CARD2, we
 /** 14x10. */
 export const itemIcon = (p: Paint, id: ItemId, x: number, y: number): void => { p.art(x, y, ITEM[id], INK); };
 /** 7x10. */
-export const boltIcon = (p: Paint, x: number, y: number, held: boolean): void => { p.art(x, y, held ? BOLT : BOLT_GONE, INK); };
+export const boltIcon = (p: Paint, x: number, y: number, held: boolean): void => {
+  if (held) { p.art(x, y, BOLT, INK); return; }
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) p.art(x + dx, y + dy, BOLT_GONE, { s: 'ink' });
+  p.art(x, y, BOLT_GONE, INK);
+};
 
 // The figure: standing, crouched, running. 9 wide, 15 tall, feet on the last row.
 const STAND = ['...###...', '..#####..', '..#####..', '...###...', '..#####..', '.#######.', '.#######.', '.#.###.#.', '.#.###.#.', '...###...', '...###...', '...#.#...', '...#.#...', '...#.#...', '..##.##..'];
@@ -32,7 +36,7 @@ export function figure(p: Paint, x: number, y: number, pose: 'idle' | 'sneak' | 
 /** Toast marks, 9x9. */
 export const MARK = {
   save: ['.........', '#########', '#.#.#.#.#', '#########', '#..#..#.#', '#########', '.........', '.........', '.........'],
-  info: ['.........', '.........', '..#####..', '..#...#..', '..#...#..', '..#...#..', '..#####..', '.........', '.........'],
+  info: ['.........', '.........', '.........', '.........', '..#####..', '.........', '.........', '.........', '.........'],
   warn: ['....#....', '....#....', '...###...', '...#.#...', '..##.##..', '..##.##..', '.#######.', '.###.###.', '#########'],
   shut: ['..###....', '.#...#...', '.#...#...', '#######..', '#######..', '###.###..', '###.###..', '#######..', '.........'],
 } as const;

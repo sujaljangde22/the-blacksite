@@ -46,7 +46,8 @@ const LIGHTNESS = Object.fromEntries(NAMES.map((n) => [n, lightness(n)])) as Rec
 const RAMPS: Partial<Record<Tint, ColorName[]>> = {
   warm: ['ink', 'black', 'iron0', 'amber0', 'skin1', 'skin2', 'amber3', 'white'],
   red: ['ink', 'black', 'red0', 'red1', 'red2'],
-  amber: ['ink', 'black', 'amber0', 'amber1', 'amber2'],
+  // Quarantine beacons. No bright amber here: that tone belongs to a drone that is getting suspicious.
+  amber: ['ink', 'black', 'amber0', 'amber1', 'skin2', 'amber3'],
   teal: ['ink', 'black', 'coal', 'teal0', 'teal1', 'haze', 'mist', 'frost', 'white'],
   coneCalm: ['ink', 'teal0', 'teal1', 'cyan', 'glow', 'white'],
   coneWary: ['ink', 'amber0', 'amber1', 'amber2', 'amber3', 'white'],
@@ -68,8 +69,8 @@ export function lit(src: ColorName, tint: Tint, step: number): ColorName {
   const plain = chain(src, step - 4);
   if (tint === 'cold') return step <= 2 ? CHILL[plain] ?? plain : plain;
   if (tint === 'white') return plain;
-  if ((tint === 'warm' || tint === 'teal') && COLOURED.has(src)) return plain;
-  const L = LIGHTNESS[plain] + (tint.startsWith('cone') ? 0.045 : tint === 'red' || tint === 'amber' ? (step <= 2 ? -0.02 : -0.13) : 0.01);
+  if ((tint === 'warm' || tint === 'teal' || tint === 'amber') && COLOURED.has(src)) return plain;
+  const L = LIGHTNESS[plain] + (tint.startsWith('cone') ? 0.045 : tint === 'red' ? (step <= 2 ? -0.02 : -0.13) : tint === 'amber' ? 0.04 : 0.01);
   let best: ColorName = 'ink', bestD = Infinity;
   for (const c of RAMPS[tint]!) {
     const d = Math.abs(LIGHTNESS[c] - L);

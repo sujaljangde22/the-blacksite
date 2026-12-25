@@ -68,7 +68,7 @@ class PlayerView {
 
     if (p.act === 'caught') {
       // Quick enough to reach the last frame before the card cuts in, a quarter of a second after the grab.
-      frame = once('caught', 17);
+      frame = once('caught', 11);
       this.hide = null;
     } else if (this.hide) {
       const h = this.hide, k = clamp(h.t / (h.leaving ? HIDE_OUT : HIDE_IN), 0, 1), into = h.leaving ? 1 - k : k;

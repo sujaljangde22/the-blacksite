@@ -81,8 +81,8 @@ export const reactor: RoomDef = {
     { kind: 'hide', id: 'locker-sluice', x: 31, y: 28, style: 'locker' },
     { kind: 'hide', id: 'locker-valve', x: 32, y: 24, style: 'locker' },
     { kind: 'bin', id: 'bin-pump', x: 13, y: 21 },
-    { kind: 'debris', id: 'scrap-bridge', x: 28, y: 14, w: 2, h: 1, style: 'scrap' },
-    { kind: 'debris', id: 'scrap-sump', x: 25, y: 27, w: 2, h: 2, style: 'scrap' },
+    { kind: 'debris', id: 'scrap-gallery', x: 18, y: 7, w: 2, h: 1, style: 'scrap' },
+    { kind: 'debris', id: 'scrap-sump', x: 23, y: 30, w: 2, h: 1, style: 'scrap' },
     { kind: 'door', id: 'core-door', x: 36, y: 16, w: 2, h: 2, axis: 'v', zone: null },
 
     // Core

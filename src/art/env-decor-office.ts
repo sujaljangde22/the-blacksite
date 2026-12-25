@@ -112,10 +112,23 @@ function pool(p: Px, seed: number, squash: number, fn: (e: number, x: number, y:
     if (e > 0) { const c = fn(e, x, y); if (c) p.set(x, y, c); }
   }
 }
+/** A round spill. The outline only wavers gently, so it never grows limbs and starts to look like an animal. */
+function spill(p: Px, cx: number, cy: number, rx: number, ry: number, seed: number, fn: (e: number, x: number, y: number) => C | null): void {
+  const k = (i: number): number => hash(i, 5, seed) * Math.PI * 2;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const u = (x - cx) / rx, v = (y - cy) / ry, a = Math.atan2(v, u);
+    const e = 1 - Math.hypot(u, v) / (1 + 0.09 * Math.sin(2 * a + k(1)) + 0.06 * Math.sin(3 * a + k(2)) + 0.03 * Math.sin(7 * a + k(3)));
+    if (e > 0) { const c = fn(e, x, y); if (c) p.set(x, y, c); }
+  }
+}
+/** Old spills, long dry: blood, oil, rust water. They darken the floor rather than colour it. */
 function stain(p: Px, v: number): void {
-  const [deep, thin]: C[] = v === 0 ? ['red0', 'red1'] : v === 1 ? ['coal', 'navy'] : ['amber0', 'iron0'];
-  pool(p, 60 + v, 1, (e, x, y) => (e > 0.3 ? (bayer(x, y, 12) ? deep : thin) : e > 0.12 ? (bayer(x, y, 7) ? deep : null) : bayer(x, y, 3) ? deep : null));
-  if (v === 0) for (let i = 0; i < 9; i++) p.set(20 + i, 22 + (i >> 1), 'red0').set(21 + i, 26 + (i >> 1), i % 3 ? 'red0' : null); // dragged
+  const c: C = v === 0 ? 'red0' : v === 1 ? 'coal' : 'amber0', mid = v === 1 ? 11 : 8;
+  // Dried edge a little heavier than the middle, worn away in patches.
+  spill(p, 13, 15, 11, 7, 60 + v, (e, x, y) => (noise(x, y, 5, 63 + v) > 0.74 ? (bayer(x, y, 4) ? c : null) : bayer(x, y, e < 0.14 ? 12 : mid) ? c : null));
+  spill(p, 26, 20, 3, 2, 64 + v, (_, x, y) => (bayer(x, y, 11) ? c : null));
+  for (let i = 0; i < 7; i++) p.set(4 + Math.floor(hash(i, 1, 66 + v) * 26), 5 + Math.floor(hash(i, 2, 66 + v) * 22), c);
+  if (v === 0) for (let j = 0; j < 4; j++) for (let x = 20; x < 32; x++) if (bayer(x, 14 + j, 9 - ((x - 20) >> 1)) && j !== 2) p.set(x, 14 + j, c); // something was moved
 }
 function puddle(p: Px, v: number): void {
   pool(p, 70 + v, 1, (e, x, y) => (e > 0.08 ? (y < 6 && e > 0.2 && (x + y * 2) % 13 < 5 ? 'steel' : 'navy') : 'slate'));
