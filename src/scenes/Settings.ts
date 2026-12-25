@@ -114,7 +114,7 @@ export class SettingsScene extends Screen {
     p.text(LX, 18, 'SETTINGS', 'bone', { font: FONT.big });
     p.rect(LX, 48, Math.round((RX + RW - LX) * run), 1, 'steel');
     const head = (x: number, y: number, s: string) => p.text(x, y, s, 'haze');
-    head(LX, 56, 'Sound'); head(LX, 118, 'Picture'); head(LX, 180, 'Play'); head(RX, 56, 'Keys');
+    head(LX, 54, 'Sound'); head(LX, 116, 'Picture'); head(LX, 178, 'Play'); head(RX, 54, 'Keys');
     p.rect(241, 56, 1, Math.round(192 * run), 'coal');
     LEFT.forEach((r, i) => this.rowAt(r, 0, i, LX, LY[i], LW));
     RIGHT.forEach((r, i) => this.rowAt(r, 1, i, RX, RY[i], RW));
@@ -123,7 +123,7 @@ export class SettingsScene extends Screen {
     const note = this.waiting ? '' : r.kind === 'flag' ? NOTES[r.id] : r.kind === 'senses' ? NOTES[this.s.senses] : '';
     if (note) { const rows = note.length > 38 ? [note.slice(0, note.lastIndexOf(' ', 40)), note.slice(note.lastIndexOf(' ', 40) + 1)] : [note]; p.lines(LX, 210, rows, 'mist', 11); }
     if (this.message && this.t - this.messageAt < 3.5) p.text(RX, 243, this.message, 'bone');
-    else if (this.col === 1) p.text(RX, 243, this.waiting ? (this.waiting === 'pause' ? 'Press the new key' : 'Press the new key, or Esc to keep the old one') : r.kind === 'key' ? 'Enter, then the new key' : '', 'mist');
+    else if (this.col === 1) p.text(RX, 243, this.waiting ? (this.waiting === 'pause' ? 'Press the new key' : 'Press a key, or Esc to keep the old one') : r.kind === 'key' ? 'Enter, then the new key' : '', 'mist');
   }
   private rowAt(r: Row, col: number, i: number, x: number, y: number, w: number): void {
     const p = this.p, on = this.col === col && this.row === i;

@@ -114,7 +114,7 @@ function pool(p: Px, seed: number, squash: number, fn: (e: number, x: number, y:
 }
 function stain(p: Px, v: number): void {
   const [deep, thin]: C[] = v === 0 ? ['red0', 'red1'] : v === 1 ? ['coal', 'navy'] : ['amber0', 'iron0'];
-  pool(p, 60 + v, 1, (e, x, y) => (e > 0.3 ? (bayer(x, y, 13) ? deep : thin) : e > 0.12 ? (bayer(x, y, 9) ? deep : null) : bayer(x, y, 3) ? deep : null));
+  pool(p, 60 + v, 1, (e, x, y) => (e > 0.3 ? (bayer(x, y, 12) ? deep : thin) : e > 0.12 ? (bayer(x, y, 7) ? deep : null) : bayer(x, y, 3) ? deep : null));
   if (v === 0) for (let i = 0; i < 9; i++) p.set(20 + i, 22 + (i >> 1), 'red0').set(21 + i, 26 + (i >> 1), i % 3 ? 'red0' : null); // dragged
 }
 function puddle(p: Px, v: number): void {
@@ -133,9 +133,9 @@ function cables(p: Px, v: number): void {
 }
 const PAINTED = (p: Px, seed: number): void => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.has(x, y) && (noise(x, y, 4, seed) > 0.72 || hash(x, y, seed) < 0.06)) p.set(x, y, null); };
 function floorArrow(p: Px, v: number): void {
-  for (let i = 0; i < 7; i++) p.vl(8 + i, 2 + i, 13 - i * 2, i < 1 ? 'iron3' : 'bone');
-  p.rect(1, 6, 7, 5, 'bone').hl(1, 10, 7, 'iron3');
-  PAINTED(p, 81 + v);
+  for (let i = 0; i < 7; i++) p.vl(8 + i, 2 + i, 13 - i * 2, 'iron3');
+  p.rect(1, 6, 7, 5, 'iron3').hl(1, 6, 7, 'bone').line(8, 2, 14, 8, 'bone');
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 16; x++) if (p.has(x, y) && noise(x, y, 3, 81 + v) > 0.8) p.set(x, y, null);
 }
 function floorStripe(p: Px, v: number): void {
   for (let y = 4; y < 12; y++) for (let x = 0; x < 32; x++) p.set(x, y, (x + y) % 8 < 4 ? (y < 6 ? 'skin2' : 'amber1') : 'iron0');

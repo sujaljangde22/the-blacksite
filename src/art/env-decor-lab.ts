@@ -30,17 +30,16 @@ function bed(p: Px, v: number): void {
 
 /** A curtain running away from us: scalloped top edge, then the near end hanging in folds. */
 function curtain(p: Px, v: number): void {
-  p.vl(7, 1, 26, 'iron3').vl(8, 1, 26, 'iron1');
-  for (let y = 2; y < 24; y++) {
-    const q = (y + v * 2) % 6, out = q === 2 || q === 3 ? 1 : 0;
-    p.hl(4 - out, y, 8 + out * 2, 'moss1').set(4 - out, y, 'moss2').set(5 - out, y, q < 3 ? 'moss2' : 'moss1').set(11 + out, y, 'moss0');
-    if (q === 5) p.hl(5, y, 6, 'moss0');
-    p.vl(7, y, 1, q === 0 ? 'bone' : 'iron3').set(8, y, 'iron1');
+  for (let y = 1; y < 24; y++) {
+    const q = (y + v * 3) % 8;
+    p.hl(5, y, 7, 'moss1').set(5, y, q < 5 ? 'moss2' : 'moss1').set(6, y, q < 4 ? 'moss2' : 'moss1').set(11, y, 'moss0').set(10, y, q > 5 ? 'moss0' : 'moss1');
+    p.set(8, y, 'bone').set(9, y, 'iron1');
+    if (q === 7) p.set(7, y, 'iron2');
   }
-  const fold: C[] = ['moss1', 'moss2', 'bone', 'moss2', 'moss1', 'moss0', 'moss1', 'moss2', 'moss2', 'moss1', 'moss0', 'moss0'];
-  for (let i = 0; i < 12; i++) p.vl(2 + i, 23 + (i % 5 === 2 ? 0 : 1), 27 + [0, 1, 1, 1, 0, 0, 1, 2, 2, 1, 0, 0][i], fold[i]);
-  p.hl(2, 23, 12, 'moss2').hl(2, 22, 12, 'iron3').hl(2, 45, 12, 'moss0').dither(3, 46, 10, 4, 'moss0', 5);
-  if (v === 1) p.rect(9, 40, 3, 6, 'moss0').line(8, 41, 9, 47, 'black');
+  const fold: C[] = ['moss1', 'moss2', 'bone', 'moss2', 'moss1', 'moss0', 'moss1', 'moss2', 'moss1', 'moss0'];
+  for (let i = 0; i < 10; i++) p.vl(3 + i, 24, 25 + [0, 1, 1, 1, 0, 0, 1, 2, 1, 0][i], fold[i]);
+  p.hl(3, 24, 10, 'moss2').hl(3, 23, 10, 'iron3').hl(3, 31, 10, 'moss1').shade(3, 44, 10, 6, 1, 6);
+  if (v === 1) p.rect(9, 40, 3, 8, 'moss0').line(8, 41, 9, 48, 'black');
 }
 function curtainRail(p: Px, v: number): void {
   for (const x of [1, 47]) p.vl(x, 1, 38, 'bone').vl(x + 1, 1, 38, 'iron2').hl(x - 1, 38, 4, 'iron2').hl(x - 1, 39, 4, 'iron1');

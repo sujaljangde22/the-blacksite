@@ -36,7 +36,7 @@ export class Pause extends Overlay {
   }
   protected draw(dt: number): void {
     const p = this.p, inn = ease(this.t * 7);
-    p.dither(0, 0, 480, 270, 'ink', 7 * inn);
+    p.dither(0, 0, 480, 270, 'ink', 8 * inn);
     const slide = Math.round((1 - inn) * -170);
     p.ctx.save(); p.ctx.translate(slide, 0);
     wall(p, 168);
@@ -47,7 +47,7 @@ export class Pause extends Overlay {
     if (this.asking) y = p.lines(24, 92, wrap('Anything since the last checkpoint is lost.', 128), 'bone', 11) + 14;
     this.menu.draw(this, p, 24, y, 140, dt);
     if (!this.asking) {
-      p.text(24, 206, 'Now', 'haze').toString();
+      p.text(24, 206, 'Now', 'haze');
       p.rect(24, 216, 126, 1, 'slate');
       p.lines(24, 222, wrap(this.ui.hud().objective, 128), 'frost', 11);
     }

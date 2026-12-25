@@ -32,7 +32,13 @@ const FLAG_BITS: [Flag, number][] = [['crane', CRANE], ['laser', LASER], ['linke
 
 // ---------------------------------------------------------------- the map as a graph
 
-interface Region { room: RoomId; name: string; /** Stands for a room that is not built yet. */ outside: boolean }
+interface Region {
+  room: RoomId; name: string;
+  /** Stands for a room that is not built yet. */
+  outside: boolean;
+  /** Ids of everything the player can use from here. */
+  uses: string[];
+}
 interface Link {
   id: string; from: number; to: number;
   /** 0 shut, 1 open, 2 open only by luck (guessing the code). */
@@ -76,7 +82,7 @@ function buildSite(rooms: Rooms): Site {
   const maps = new Map<RoomId, { map: RoomMap; at: Int16Array; gate: Map<number, RoomObject> }>();
   const outside = new Map<RoomId, number>();
   const outsideRegion = (room: RoomId): number => {
-    if (!outside.has(room)) { regions.push({ room, name: `${room} (not built)`, outside: true }); outside.set(room, regions.length - 1); }
+    if (!outside.has(room)) { regions.push({ room, name: `${room} (not built)`, outside: true, uses: [] }); outside.set(room, regions.length - 1); }
     return outside.get(room)!;
   };
 
@@ -99,7 +105,7 @@ function buildSite(rooms: Rooms): Site {
     for (const seed of wanted) {
       if (at[seed] >= 0 || gate.has(seed)) continue;
       const n = regions.length, stack = [seed];
-      regions.push({ room: room.id, name: '', outside: false });
+      regions.push({ room: room.id, name: '', outside: false, uses: [] });
       at[seed] = n;
       while (stack.length) {
         const i = stack.pop()!, x = i % map.w, y = Math.floor(i / map.w);
@@ -216,8 +222,8 @@ function buildSite(rooms: Rooms): Site {
     return usableFrom(room, o)[0] ?? -1;
   };
   for (const [n, r] of regions.entries()) if (!r.outside) {
-    const inside = rooms[r.room]!.objects.filter((o) => ['panel', 'terminal', 'switch', 'pickup', 'log', 'hatch'].includes(o.kind) && usableFrom(r.room, o).includes(n)).map((o) => o.id);
-    r.name = `${r.room}: ${inside.slice(0, 3).join(', ') || 'passage'}`;
+    r.uses = rooms[r.room]!.objects.filter((o) => usableFrom(r.room, o).includes(n)).map((o) => o.id);
+    r.name = `${r.room}: ${r.uses.slice(0, 4).join(', ')}`;
   }
   if (regions.length > 31) throw new Error(`Too many regions (${regions.length}) for one number`);
   const zoneCount = new Uint8Array(ALL_ZONES + 1);
@@ -278,13 +284,13 @@ export interface SolveOptions {
   without?: string[];
   /** Extra condition on passing a gate, for proving one way at a time. */
   onlyIf?: (id: string, v: View) => boolean;
-  /** Stop as soon as this is true. */
+  /** Stop as soon as this is true. Only steps the player can count on are used: no guessed codes, no racing a closing door. */
   until?: (v: View) => boolean;
   /** Start somewhere else. */
   from?: { room: RoomId; spawn: string; zones?: ZoneId[]; items?: ItemId[]; flags?: Flag[]; logs?: string[] };
 }
 /** A readable look at one state. */
-export interface View { region: string; room: RoomId; zones: ZoneId[]; items: ItemId[]; flags: Flag[]; logs: string[]; wedged: string | null; frozen: number }
+export interface View { room: RoomId; /** Ids of the objects in reach of this area. */ uses: string[]; zones: ZoneId[]; items: ItemId[]; flags: Flag[]; logs: string[]; wedged: string | null; frozen: number }
 export interface Result {
   /** Combinations of power, items and progress, and of those with a place. */
   configs: number; states: number;
@@ -308,7 +314,7 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
   const view = (c: number, region: number): View => {
     const b = low(c), w = (b & WEDGE_MASK) >> WEDGE_AT;
     return {
-      region: regions[region].name, room: regions[region].room, zones: ZONE_IDS.filter((_, i) => b & bit(i)),
+      room: regions[region].room, uses: regions[region].uses, zones: ZONE_IDS.filter((_, i) => b & bit(i)),
       items: [...(Object.entries(ITEM_BITS) as [ItemId, number][]).filter(([, v]) => b & v).map(([k]) => k), ...(w === 1 ? ['wedge' as const] : [])],
       flags: [...FLAG_BITS.filter(([, v]) => b & v).map(([k]) => k), ...VALVES.flatMap((v, i) => (b & v ? [`valve${i + 1}` as Flag] : []))],
       logs: b & CODE ? ['log03'] : [], wedged: w >= 2 ? wedgeDoors[w - 2].door.id : null, frozen: frozenOf(c),
@@ -380,14 +386,15 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
       const left = reach[i] & ~done[i], r = 31 - Math.clz32(left & -left);
       done[i] |= bit(r);
       for (const l of linkFrom[r]) {
-        if (!l.state(c) || (opts.onlyIf && !opts.onlyIf(l.id, view(c, r)))) continue;
+        const open = l.state(c);
+        if (!open || (open === 2 && opts.until) || (opts.onlyIf && !opts.onlyIf(l.id, view(c, r)))) continue;
         visit((l.leaves ? low(c) : c) + (l.sets & ~low(c)), l.to, i, l.id);
       }
       for (const u of useAt[r]) { const n = u.act(c); if (n !== c) visit(n, r, i, u.id); }
       for (const p of panelAt[r]) {
         if (!works(c, p)) continue;
         if (first(c, r, p.id)) for (const z of settings(c, p)) visit(after(c, z, p), r, i, p.id);
-        for (const d of p.near) {
+        if (!opts.until) for (const d of p.near) {
           if (skip.has(d.id) || !(low(c) & d.zone) || (d.card && !(low(c) & d.card)) || !first(c, r, d.id)) continue;
           for (const z of settings(c, p)) if (!(z & d.zone)) visit(d.jump >= 0 ? (low(c) & ~ALL_ZONES) + z : after(c, z, p) + d.slot * FROZEN, d.jump >= 0 ? d.jump : r, i, `${p.id}, then ${d.id} before it shuts`);
         }
@@ -448,3 +455,14 @@ export function solve(rooms: Rooms, opts: SolveOptions = {}): Result {
   return result;
 }
 const zoneBits = (m: number): number => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+
+/** Objects the player could use through a wall, because a thin one stands between them and another area. */
+export function usableThroughWalls(rooms: Rooms): string[] {
+  const { regions } = buildSite(rooms), out: string[] = [];
+  for (const room of Object.values(rooms)) for (const o of room.objects) {
+    if (o.kind === 'door' || o.kind === 'maglock' || o.kind === 'laser' || o.kind === 'container' || o.kind === 'exit' || o.kind === 'debris' || o.kind === 'lift') continue;
+    const from = regions.filter((r) => r.room === room.id && r.uses.includes(o.id));
+    if (from.length > 1) out.push(`${room.id}: ${o.id} can be used from ${from.length} separate areas (${from.map((r) => r.name).join(' / ')}).`);
+  }
+  return out;
+}

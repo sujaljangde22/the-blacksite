@@ -57,7 +57,10 @@ class PlayerView {
 
     this.trackHiding(p, moved, dt);
     this.last = { x: p.x, y: p.y };
-    if (p.act !== this.actName) { this.actName = p.act; this.actTime = 0; } else this.actTime += dt;
+    if (p.act !== this.actName) { this.actName = p.act; this.actTime = 0; } else {
+      // The world stops the moment the player is caught, but the fall still has to play.
+      this.actTime += p.act === 'caught' ? Math.min(0.05, this.scene.game.loop.delta / 1000) : dt;
+    }
     this.aimTime = p.aim ? this.aimTime + dt : 0;
 
     let x = p.x, y = p.y, dir = p.dir, frame: string, shadow: ShadowName = 'player', visible = true;

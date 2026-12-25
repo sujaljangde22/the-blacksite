@@ -268,6 +268,8 @@ export function paintWalls(m: RoomMap): { face: Px; top: Px } {
     while (m.kind(x + 1, y) === 'faceL') x++;
     runs.push({ x0, x1: x, y });
   }
+  const signs = letters(m, runs, (tx, y) => busy.has(y * m.w + tx) || busy.has((y - 1) * m.w + tx) || hidden.has(y * m.w + tx));
+  for (const s of signs) block(busy, s.tx, s.y - 1, s.need, 2);
   for (const run of runs) {
     const X = run.x0 * TILE, Y = (run.y - 1) * TILE, w = (run.x1 - run.x0 + 1) * TILE;
     const free = (tx: number, n = 1): boolean => {
@@ -280,7 +282,7 @@ export function paintWalls(m: RoomMap): { face: Px; top: Px } {
     ends(strip, m, run, w);
     face.blit(strip, X, Y);
   }
-  letters(face, m, runs, (tx, y) => busy.has(y * m.w + tx) || busy.has((y - 1) * m.w + tx) || hidden.has(y * m.w + tx));
+  for (const s of signs) drawSign(face, id, s);
   tops(top, m);
   return { face, top };
 }
@@ -301,25 +303,31 @@ function ends(p: Px, m: RoomMap, run: Run, w: number): void {
   }
 }
 
-function letters(face: Px, m: RoomMap, runs: Run[], taken: (tx: number, y: number) => boolean): void {
-  const done = new Set<string>(), L = LETTER[m.room.id];
+interface Sign { word: string; tx: number; y: number; need: number }
+/** Finds a clear stretch for each zone's name, once per zone, on its longest wall. */
+function letters(m: RoomMap, runs: Run[], taken: (tx: number, y: number) => boolean): Sign[] {
+  const done = new Set<string>(), out: Sign[] = [];
   for (const run of [...runs].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0))) {
-    const zone = m.zoneAt((run.x0 + run.x1) >> 1, run.y + 1) ?? m.zoneAt((run.x0 + run.x1) >> 1, run.y);
-    const word = (ZONES.find((z) => z.id === zone)?.name ?? { lab: 'Level 4', storage: 'Office', security: 'Entry', reactor: 'Airlock', lift: 'Exit' }[m.room.id]).toUpperCase();
+    const mid = (run.x0 + run.x1) >> 1, zone = m.zoneAt(mid, run.y + 1) ?? m.zoneAt(mid, run.y);
+    const word = (ZONES.find((z) => z.id === zone)?.name ?? { lab: 'Level 4', storage: 'Receiving', security: 'Entry', reactor: 'Airlock', lift: 'Exit' }[m.room.id]).toUpperCase();
     if (done.has(word)) continue;
     const need = Math.ceil((capsWidth(word) + 10) / TILE);
     for (let tx = run.x0; tx + need - 1 <= run.x1; tx++) {
       let ok = true;
       for (let i = 0; i < need && ok; i++) ok = !taken(tx + i, run.y);
       if (!ok) continue;
-      const cw = capsWidth(word), x = tx * TILE + ((need * TILE - cw) >> 1), y = (run.y - 1) * TILE + L.v, t = new Px(cw, 7).caps(0, 0, word, L.c);
-      const plate = m.room.id === 'reactor' || m.room.id === 'storage';
-      if (plate) face.rect(x - 4, y - 3, t.w + 8, 13, 'coal').hl(x - 4, y - 3, t.w + 8, 'iron2').vl(x - 4, y - 3, 13, 'iron1').hl(x - 4, y + 10, t.w + 8, 'black').dots('iron3', x - 3, y - 2, x + t.w + 2, y - 2);
-      for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (t.has(i, j) && (plate || noise(x + i, y + j, 3, 91) < 0.88)) face.set(x + i, y + j, L.c);
+      out.push({ word, tx, y: run.y, need });
       done.add(word);
       break;
     }
   }
+  return out;
+}
+function drawSign(face: Px, id: RoomId, s: Sign): void {
+  const L = LETTER[id], cw = capsWidth(s.word), x = s.tx * TILE + ((s.need * TILE - cw) >> 1), y = (s.y - 1) * TILE + L.v, t = new Px(cw, 7).caps(0, 0, s.word, L.c);
+  const plate = id === 'reactor' || id === 'storage';
+  if (plate) face.rect(x - 4, y - 3, t.w + 8, 13, 'coal').hl(x - 4, y - 3, t.w + 8, 'iron2').vl(x - 4, y - 3, 13, 'iron1').hl(x - 4, y + 10, t.w + 8, 'black').dots('iron3', x - 3, y - 2, x + t.w + 2, y - 2);
+  for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (t.has(i, j) && (plate || noise(x + i, y + j, 3, 91) < 0.88)) face.set(x + i, y + j, L.c);
 }
 
 const RIM: Record<RoomId, { lip: C; hi: C; lo: C }> = {

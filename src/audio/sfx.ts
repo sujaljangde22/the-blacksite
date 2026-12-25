@@ -244,7 +244,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   zoneUp: {
-    level: -1.5, room: 0.22, hall: 0.2, max: 2, gap: 0.3,
+    level: -5, room: 0.22, hall: 0.2, max: 2, gap: 0.3,
     make(v) {
       relay(v, 0, 1, 2.3);
       thud(v, 0.002, 60, 0.3, 0.85);
@@ -257,7 +257,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   zoneDown: {
-    level: -9, room: 0.18, hall: 0.22, max: 2, gap: 0.3,
+    level: -10.5, room: 0.18, hall: 0.22, max: 2, gap: 0.3,
     make(v) {
       relay(v, 0, 0.65, 2.1);
       const lp = v.filter('lowpass', 1500, 0.5, { to: 170, glide: 1.7 });
@@ -324,7 +324,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // A slow ticking sweep, left and right.
   moodSearch: {
-    level: -3, room: 0.12, hall: 0.2, max: 2, gap: 0.12,
+    level: -4.5, room: 0.12, hall: 0.2, max: 2, gap: 0.12,
     make(v) {
       for (let i = 0; i < 5; i++) {
         const side = v.pan(i % 2 ? 0.55 : -0.55), at = i * 0.27, f = i % 2 ? 2050 : 2700;
@@ -372,7 +372,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // The clamp closes. Then nothing: the mix goes silent around it too.
   caught: {
-    level: -1, max: 1, gap: 0.5, group: 'front',
+    level: 1.5, max: 1, gap: 0.5, group: 'front',
     make(v) {
       const hot = v.drive(5);
       v.noise({ type: 'lowpass', f: 9000, to: 700, glide: 0.1, q: 0.5, a: 0.0008, d: 0.24, g: 0.9, into: hot });

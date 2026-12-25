@@ -1,9 +1,10 @@
-// Every actor drawing on one page, for judging by eye. ?page=player | drones | motion, ?at=seconds freezes nothing but starts later.
+// Every actor drawing on one page, for judging by eye. ?page=player | drones | motion | room
+// The room page is the real simulation, scenery and light, played with the default keys: ?page=room&room=lab&zones=test,ward&x=20&y=12
 import Phaser from 'phaser';
 import { ACTOR_TEX, DIRS, FACINGS, PLAYER_ANIMS, PLAYER_FEET, PLAYER_H, bakeActors, type PlayerAnim } from '../src/art/actors';
 import { PALETTE } from '../src/art/palette';
 import { DEPTH } from '../src/contracts';
-import { VIEW_H, VIEW_W, type BoltSim, type CameraSim, type Dir, type DroneMood, type DroneSim, type MoveMode, type PlayerSim, type RoomDef } from '../src/core/types';
+import { TILE, VIEW_H, VIEW_W, type BoltSim, type CameraSim, type Dir, type DroneMood, type DroneSim, type MoveMode, type PlayerSim, type RoomDef } from '../src/core/types';
 import { ActorsView } from '../src/entities/actors';
 
 const query = new URLSearchParams(location.search);
@@ -44,12 +45,45 @@ class Page extends Phaser.Scene {
     bakeActors(this);
     console.log(`baked in ${Math.round(performance.now() - t0)} ms`);
     floor(this);
+    if (page === 'room') { void this.live(); return; }
     this.tick = page === 'drones' ? this.drones() : page === 'motion' ? this.motion() : this.player();
   }
   override update(_t: number, delta: number): void {
     const dt = Math.min(0.05, delta / 1000);
     this.clock += dt;
     this.tick(this.clock, dt);
+  }
+
+  private async live(): Promise<void> {
+    const [{ World, NO_INPUT }, { newState }, { ROOMS }, { DEFAULTS }, { RoomView }, { LightView }, { bakeEnvironment }] = await Promise.all([
+      import('../src/core/world'), import('../src/core/state'), import('../src/content/rooms'), import('../src/core/settings'),
+      import('../src/entities/RoomView'), import('../src/render/LightView'), import('../src/art/tiles'),
+    ]);
+    bakeEnvironment(this);
+    const state = newState();
+    state.room = (query.get('room') as RoomDef['id'] | null) ?? 'lab';
+    for (const z of Object.keys(state.zones) as (keyof typeof state.zones)[]) if (query.has('zones')) state.zones[z] = query.get('zones')!.split(',').includes(z);
+    state.items = ['card1', 'card2']; state.bolts = 3; state.flags = ['linked'];
+    const spawn = Object.values(ROOMS[state.room].spawns)[0];
+    state.at = { x: (Number(query.get('x') ?? spawn.x) + 0.5) * TILE, y: (Number(query.get('y') ?? spawn.y) + 0.5) * TILE, dir: 's' };
+    const world = new World(ROOMS, { checkpoint: state, escapeStart: null });
+    const def = world.room, views = [new RoomView(this, def), new ActorsView(this, def)] as const, light = new LightView(this, def, DEFAULTS);
+    const held = new Set<string>();
+    let use = false;
+    window.addEventListener('keydown', (e) => { held.add(e.code); if (e.code === 'KeyE' && !e.repeat) use = true; });
+    window.addEventListener('keyup', (e) => held.delete(e.code));
+    const on = (...k: string[]) => k.some((c) => held.has(c)) ? 1 : 0;
+    Object.assign(window, { world });
+    this.tick = (_time, dt) => {
+      world.step({ ...NO_INPUT, mx: on('KeyD') - on('KeyA'), my: on('KeyS') - on('KeyW'), run: !!on('ShiftLeft'), sneak: !!on('Space'), throwing: !!on('KeyQ'), use }, dt);
+      use = false;
+      world.drain();
+      const { time, player, drones, cameras, bolts, grid } = world, zones = world.state.zones;
+      this.cameras.main.setScroll(Math.round(player.x - VIEW_W / 2), Math.round(player.y - VIEW_H / 2));
+      views[0].update({ time, dt, zones, obj: (id) => world.objState(id) });
+      views[1].update({ time, dt, player, drones, cameras, bolts });
+      light.update({ time, dt, zones, since: world.since, grid, gridVersion: grid.version, player, drones, cameras, alarm: world.alarm?.zone ?? null, pulse: 0.5 });
+    };
   }
 
   private player(): (time: number, dt: number) => void {

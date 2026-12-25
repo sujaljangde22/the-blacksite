@@ -1,5 +1,5 @@
 // Storage racking, freight and lifting gear.
-import { Px, Rng, bayer, noise, type C } from './env-px';
+import { Px, Rng, bayer, noise } from './env-px';
 import { CARD, GREEN, PAINT, RED, STEEL, WOOD, box, drum, panel, sprite, type Ramp } from './env-kit';
 import type { AddDecor } from './decor';
 

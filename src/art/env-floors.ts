@@ -85,7 +85,7 @@ function concrete(base: C, seed: number, joint: number): Mat {
     if (jx === 0 || jy === 0) return hash(x >> 1, y >> 1, seed + 5) < 0.1 ? base : lo;
     if (jx === 1 || jy === 1) return bayer(x, y, 7) ? hi : base;
     const n = noise(x, y, 26, seed) * 0.65 + noise(x, y, 9, seed + 1) * 0.35;
-    if (n > 0.68) return bayer(x, y, n > 0.78 ? 4 : 2) ? hi : base;
+    if (n > 0.73) return bayer(x, y, n > 0.82 ? 4 : 2) ? hi : base;
     if (n < 0.34) return bayer(x, y, n < 0.24 ? 5 : 2) ? lo : base;
     const s = hash(x, y, seed + 2);
     return s < 0.004 ? hi : s > 0.995 ? lo : base;

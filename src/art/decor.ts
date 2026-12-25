@@ -3,7 +3,9 @@ import { DECOR, TILE, type DecorKey, type RoomId } from '../core/types';
 import type { Atlas, Px } from './env-px';
 import { labDecor } from './env-decor-lab';
 import { officeDecor } from './env-decor-office';
+import { securityDecor } from './env-decor-security';
 import { storageDecor } from './env-decor-storage';
+import { wallDecor } from './env-decor-wall';
 
 export interface DecorSprite {
   /** Frame without power (or the only frame). */
@@ -38,4 +40,6 @@ export function addDecor(atlas: Atlas): void {
   labDecor(add);
   officeDecor(add);
   storageDecor(add);
+  securityDecor(add);
+  wallDecor(add);
 }
