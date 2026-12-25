@@ -38,7 +38,7 @@ export const testRoom = (over: Partial<RoomDef> = {}): RoomDef => ({
 export const makeWorld = (room: Partial<RoomDef> = {}, state: Partial<GameState> = {}, relaxed = false): World => {
   const lab = testRoom(room);
   const rooms = { lab, storage: { ...lab, id: 'storage' }, security: { ...lab, id: 'security' }, reactor: { ...lab, id: 'reactor' }, lift: { ...lab, id: 'lift' } } as Record<RoomId, RoomDef>;
-  return new World(rooms, { fresh: { ...newState(), ...state } }, { relaxed });
+  return new World(rooms, { fresh: structuredClone({ ...newState(), ...state }) }, { relaxed });
 };
 export const run = (w: World, seconds: number, input: Partial<PlayerInput> = {}): GameEvent[] => {
   const out: GameEvent[] = [];
