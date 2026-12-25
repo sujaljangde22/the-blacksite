@@ -82,23 +82,30 @@ export async function reactor(b: Bot, c: Choices): Promise<void> {
   await b.use('pump-door', 'Open'); await b.wait(1);
   if (c.logs) await b.read(logIn(b, 'log07'));
   if (c.pumps === 'terminal') await b.solve('term-pump');
-  else for (const v of ['valve1', 'valve2', 'valve3']) { await b.use(switchFor(b, v), 'Turn valve'); await b.wait(1); }
+  else for (const [valve, locker] of [['valve1', 'locker-gallery'], ['valve2', 'locker-sluice'], ['valve3', 'locker-valve']]) {
+    await b.use(switchFor(b, valve), 'Turn valve'); await b.wait(0.7);
+    await b.layLow(locker, 3);
+  }
   await b.use('core-door', 'Open'); await b.wait(1);
   if (c.logs) await b.read(logIn(b, 'log08'));
   await b.use('reactor-switch', 'Start the reactor');
   await b.wait(0.6);
 }
 export async function escape(b: Bot): Promise<void> {
-  const run = { run: true };
-  await b.through('reactor-storage', 'storage', run);
-  await b.through('storage-lab', 'lab', run);
-  if (b.w.objState('lab-ward-door').open < 0.6) { await b.use('lab-ward-door', 'Open', run); await b.wait(1); }
-  await b.through('lab-lift', 'lift', run);
-  await b.use('lift-call', 'Call the lift', run);
+  const how = b.careful ? {} : { run: true };
+  b.hurry = true; b.linger = 0.3;
+  for (const door of ['core-door', 'pump-door']) if (b.w.objState(door).open < 0.6) { await b.use(door, 'Open', how); await b.wait(0.4); }
+  await b.through('reactor-storage', 'storage', how);
+  await b.through('storage-lab', 'lab', how);
+  if (b.w.objState('lab-ward-door').open < 0.6) { await b.use('lab-ward-door', 'Open', how); await b.wait(0.4); }
+  await b.through('lab-lift', 'lift', how);
+  await b.use('lift-call', 'Call the lift', how);
+  if (b.careful) await b.layLow('hide-booth', 17);
   await b.until('the lift', () => b.w.has('liftHere'), 25);
   await b.wait(2.5);
+  const lift = b.w.room.objects.find((o) => o.id === 'lift')!;
+  if (b.careful) await b.walk(lift.x + 1, lift.y + 1);
 }
-
 const find = (b: Bot, f: (o: Bot['w']['room']['objects'][number]) => boolean, what: string): string => {
   const o = b.w.room.objects.find(f);
   if (!o) throw new Error(`${b.w.room.id} has no ${what}`);

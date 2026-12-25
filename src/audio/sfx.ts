@@ -406,8 +406,9 @@ export const SFX: Record<SfxId, SfxDef> = {
       v.tone({ at: 0.13, f: 300, to: 190, glide: 0.03, d: 0.08, g: 0.3 });
     },
   },
+  // In front of the pause filter, because the wrist device pauses the game as the paper comes up.
   log: {
-    level: -8, room: 0.12, max: 1,
+    level: -8, max: 1, group: 'front',
     make(v) {
       // Paper lifted, turned and flattened.
       const crease = v.tremolo(43, 0.8, { to: 19, glide: 0.4 });
@@ -595,19 +596,19 @@ export const SFX: Record<SfxId, SfxDef> = {
       // Breakers close.
       [0, 0.3, 0.52].forEach((at, i) => { relay(v, at, 0.9, 2.4 + i * 0.3); thud(v, at, 46 - i * 3, 0.6, 0.9); });
       // The rotor comes up, an octave and a half of iron, and for an instant everything stops.
-      const lp = v.filter('lowpass', 200, 0.8, { to: 3000, at: 0.6, glide: 3.8, into: hot });
-      const beat = v.tremolo(2.5, 0.5, { to: 14, glide: 4.4, into: lp });
-      v.tone({ at: 0.6, f: note(-19), to: note(0), glide: 3.8, wave: 'sawtooth', a: 3.3, h: 0.46, d: 0.1, g: 0.3, into: beat });
-      v.tone({ at: 0.6, f: note(-7.1), to: note(12.06), glide: 3.8, wave: 'sawtooth', a: 3.4, h: 0.36, d: 0.1, g: 0.26, into: beat });
-      v.noise({ at: 0.6, src: 'pink', type: 'lowpass', f: 120, to: 1400, glide: 3.8, q: 0.5, a: 3.5, h: 0.25, d: 0.1, g: 0.6, into: hot });
-      v.tone({ at: 1.2, f: 210, to: 1180, glide: 3.2, wave: 'triangle', a: 3, h: 0.15, d: 0.1, g: 0.1 });
-      // It arrives, and something answers in the building's own key.
-      thud(v, 4.6, 29, 1.9, 1.3, hot);
-      thud(v, 4.6, 58, 1.1, 1, hot);
-      v.modal({ at: 4.6, f: 98, set: PLATE, d: 2.6, g: 0.34 });
-      v.noise({ at: 4.6, type: 'lowpass', f: 5200, to: 300, glide: 0.9, q: 0.4, a: 0.002, d: 1.2, g: 0.4 });
-      v.tone({ at: 4.62, f: 50, wave: 'mains', a: 0.9, h: 0.9, d: 2.4, g: 0.4, into: v.filter('lowpass', 1000) });
-      for (const [n, at, g] of [[12, 4.62, 0.3], [19, 4.7, 0.26], [25, 4.85, 0.2], [31, 5.05, 0.17]] as const) {
+      const lp = v.filter('lowpass', 200, 0.8, { to: 3000, at: 0.4, glide: 3.4, into: hot });
+      const beat = v.tremolo(2.5, 0.5, { to: 14, glide: 3.9, into: lp });
+      v.tone({ at: 0.4, f: note(-19), to: note(0), glide: 3.4, wave: 'sawtooth', a: 3, h: 0.36, d: 0.1, g: 0.3, into: beat });
+      v.tone({ at: 0.4, f: note(-7.1), to: note(12.06), glide: 3.4, wave: 'sawtooth', a: 3.1, h: 0.26, d: 0.1, g: 0.26, into: beat });
+      v.noise({ at: 0.4, src: 'pink', type: 'lowpass', f: 120, to: 1400, glide: 3.4, q: 0.5, a: 3.1, h: 0.25, d: 0.1, g: 0.6, into: hot });
+      v.tone({ at: 0.9, f: 210, to: 1180, glide: 2.8, wave: 'triangle', a: 2.7, h: 0.15, d: 0.1, g: 0.1 });
+      // It arrives on the second pulse of the escape music, and something answers in the building's own key.
+      thud(v, 4, 29, 1.9, 1.3, hot);
+      thud(v, 4, 58, 1.1, 1, hot);
+      v.modal({ at: 4, f: 98, set: PLATE, d: 2.6, g: 0.34 });
+      v.noise({ at: 4, type: 'lowpass', f: 5200, to: 300, glide: 0.9, q: 0.4, a: 0.002, d: 1.2, g: 0.4 });
+      v.tone({ at: 4.02, f: 50, wave: 'mains', a: 0.9, h: 0.9, d: 2.4, g: 0.4, into: v.filter('lowpass', 1000) });
+      for (const [n, at, g] of [[12, 4.02, 0.3], [19, 4.1, 0.26], [25, 4.25, 0.2], [31, 4.45, 0.17]] as const) {
         v.tone({ at, f: note(n), wave: 'soft', a: 0.6, h: 0.8, d: 2.6, g });
         v.tone({ at, f: note(n) * 1.004, wave: 'soft', a: 0.7, h: 0.7, d: 2.5, g: g * 0.8 });
       }
@@ -731,7 +732,7 @@ export class SfxPlayer {
       this.mix.duck('music', 0, t, 1.5, 1.8, 0.006);
     } else if (id === 'moodChase') this.mix.duck('music', db(-7), t, 0.35, 0.9);
     else if (id === 'moodSuspicious' || id === 'moodSearch') this.mix.duck('music', db(-6), t, 0.4, 1);
-    else if (id === 'reactorStart') this.mix.duck('music', db(-10), t, 4.5, 3);
+    else if (id === 'reactorStart') this.mix.duck('music', db(-12), t, 3.9, 3);
 
     const v = new Voice(k, t, Math.max(0.25, Math.min(4, o.rate ?? 1)));
     const wild = d.loose ? db((k.rnd() * 2 - 1) * d.loose) : 1;

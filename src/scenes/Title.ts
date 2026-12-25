@@ -25,14 +25,14 @@ export class Title extends Screen {
   private menu!: Menu;
   private asking = false;
   private feeds: { from: number; to: number; t: number }[] = [];
-  private moved = 0;
+  private beats = 0;
   private struck = 0;
   private tripped = false;
   private xs: number[] = [];
 
   constructor() { super('title'); }
   protected open(): void {
-    this.gate = !Title.woken; this.asking = false; this.t0 = 0; this.struck = 0; this.tripped = false; this.moved = 0;
+    this.gate = !Title.woken; this.asking = false; this.t0 = 0; this.struck = 0; this.tripped = false; this.beats = 0;
     this.feeds = HOLD.map((i) => ({ from: i, to: i, t: 1 }));
     this.menu = new Menu(this.main(), (id) => this.pick(id), (id) => this.sfx(id));
     this.xs = [];
@@ -138,8 +138,8 @@ export class Title extends Screen {
     // After it settles, one feed moves on every beat.
     if (a > AT.menu + 1) {
       const beat = Math.floor((a - AT.menu - 1) / PULSE);
-      if (beat >= this.moved) {
-        this.moved = beat + 1;
+      if (beat >= this.beats) {
+        this.beats = beat + 1;
         const f = this.feeds[beat % 3], free = [...WORD].map((_, i) => i).filter((i) => !this.feeds.some((q) => q.to === i));
         f.from = f.to; f.to = free[Math.floor(grain(beat, 3, 12) * free.length)]; f.t = 0;
       }

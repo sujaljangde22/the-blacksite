@@ -478,12 +478,11 @@ const DARKER: Partial<Record<ColorName, ColorName>> = {
 };
 
 /**
- * The player as eyes used to the dark would see them. Shadow takes two tones off everything, which would
- * swallow a dark jacket whole, so out of the light the figure starts paler and colder and still reads.
+ * The player out of the light. Darkness takes a tone or two off everything, which would swallow a dark jacket
+ * and dark hair whole, so those start one tone up. Skin keeps its own colour.
  */
 export const DARK_ADAPTED: Partial<Record<ColorName, ColorName>> = {
-  bone: 'white', iron3: 'mist', iron2: 'haze', steel: 'mist', slate: 'haze', navy: 'steel', coal: 'slate',
-  skin2: 'frost', skin1: 'mist', amber0: 'steel',
+  bone: 'frost', iron3: 'mist', iron2: 'haze', steel: 'haze', slate: 'steel', navy: 'slate', coal: 'navy', amber0: 'iron2',
 };
 
 export function playerFrame(anim: PlayerAnim, dir: Dir, i: number, blink = false): Px {

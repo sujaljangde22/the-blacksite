@@ -1,8 +1,8 @@
 // The mixing desk: groups, two reverbs, ducking, the pause muffle and the master limiter.
 //
-//   effects, drones, hum, alarm -> world -> [duck] -> effects volume -+-> [pause filter] -+-> master -> limiter -> ceiling
-//   music                       -> music -> [duck] -> music volume   -+                   |
-//   interface, "caught"         -> front -----------> effects volume ---------------------+
+//   effects, drones, hum, alarm -> world -> [duck] -> effects volume -+-> [pause dip and filter] -+-> master -> limiter -> ceiling
+//   music                       -> music -> [duck] -> music volume   -+                           |
+//   interface, "caught"         -> front -----------> effects volume -----------------------------+
 import { Kit, PULSE, db } from './kit';
 
 /** Slider positions the mix was balanced at (the defaults in core/settings.ts). They mean "as designed". */
@@ -34,7 +34,8 @@ export class Mix {
   private readonly frontVol: GainNode;
   private readonly master: GainNode;
   private readonly muffle: BiquadFilterNode;
-  private readonly dip: GainNode;
+  private readonly worldDip: GainNode;
+  private readonly musicDip: GainNode;
 
   constructor(readonly ctx: BaseAudioContext, dest: AudioNode, t: number, seed?: number) {
     const k = this.kit = new Kit(ctx, seed);
@@ -56,10 +57,11 @@ export class Mix {
 
     // Nothing below 28 Hz is ever heard; it only eats headroom.
     this.master = k.gain(1, k.filter('highpass', 28, 0.7, limiter));
-    this.dip = k.gain(1, this.master);
-    this.muffle = k.filter('lowpass', 21000, 0.5, this.dip);
-    this.worldVol = k.gain(1, this.muffle);
-    this.musicVol = k.gain(1, this.muffle);
+    this.muffle = k.filter('lowpass', 21000, 0.5, this.master);
+    this.worldDip = k.gain(1, this.muffle);
+    this.musicDip = k.gain(1, this.muffle);
+    this.worldVol = k.gain(1, this.worldDip);
+    this.musicVol = k.gain(1, this.musicDip);
     this.frontVol = k.gain(1, this.master);
     this.worldDuck = k.gain(1, this.worldVol);
     this.musicDuck = k.gain(1, this.musicVol);
@@ -96,9 +98,11 @@ export class Mix {
     ease(this.worldVol.gain, fader(v.effects, REF.effects), t, 0.03);
     ease(this.frontVol.gain, fader(v.effects, REF.effects), t, 0.03);
   }
+  /** The building goes almost silent behind the menu; the music stays, heard through a wall. */
   paused(on: boolean, t: number): void {
     ease(this.muffle.frequency, on ? 420 : 21000, t, on ? 0.09 : 0.14);
-    ease(this.dip.gain, on ? db(-7) : 1, t, 0.12);
+    ease(this.worldDip.gain, on ? db(-15) : 1, t, 0.12);
+    ease(this.musicDip.gain, on ? db(-6) : 1, t, 0.12);
   }
   /** Pull a group down for a moment so something important is heard. */
   duck(group: 'world' | 'music', depth: number, t: number, hold: number, release: number, attack = 0.012): void {

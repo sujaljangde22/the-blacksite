@@ -32,7 +32,7 @@ const TITLE: { chord: readonly number[]; tune: Tune }[] = [
 ];
 const title: Part[] = [
   {
-    name: 'pads',
+    name: 'pads', level: db(-9),
     write: ({ k, t, play }) => {
       if (k % 64) return;
       const c = TITLE[(k / 64) % 8]!;
@@ -41,7 +41,7 @@ const title: Part[] = [
     },
   },
   {
-    name: 'figure',
+    name: 'figure', level: db(-9),
     write: ({ k, t, rnd, play }) => {
       if (k % 64) return;
       const pass = Math.floor(k / 512) % 3, c = TITLE[(k / 64) % 8]!;
@@ -56,14 +56,14 @@ const title: Part[] = [
     },
   },
   {
-    name: 'pulse',
+    name: 'pulse', level: db(-11),
     write: ({ k, t, rnd, play }) => {
       if (k % 32 === 0) play(t, 0, (v) => breathe(v, 0.26));
       if (k % 96 === 80 && rnd() < 0.7) play(t + rnd(), 1, (v) => faraway(v, 68 + rnd() * 40, 0.12));
     },
   },
   {
-    name: 'air',
+    name: 'air', level: db(-8),
     write: ({ k, t, play }) => {
       if (k % 64 === 0) play(t, 0.2, (v) => v.noise({ src: 'brown', type: 'lowpass', f: 420, to: 260, q: 0.3, a: 3, h: 3, d: 6, g: 0.1 }));
     },
@@ -75,10 +75,10 @@ const BED: readonly (readonly number[])[] = [[12, 19, 24], [12, 20, 24], [13, 20
 const CLUSTERS: readonly (readonly number[])[] = [[24, 25, 30], [24, 25, 30], [25, 26, 31], [24, 25, 30], [27, 28, 33], [25, 26, 31], [24, 25, 30], [22, 23, 28]];
 const game: Part[] = [
   {
-    name: 'bed', level: db(-15.5),
+    name: 'bed', level: db(-24),
     write: ({ k, t, rnd, play }) => {
-      if (k % 128 === 0) play(t, 0.5, (v) => pad(v, BED[(k / 128) % 4]!, { a: k ? 5 : 2.5, h: 8, d: 8, g: 0.5, dark: 230, open: 380, width: 0.8 }));
-      if (k % 32 === 0) play(t, 0, (v) => breathe(v, 0.24));
+      if (k % 128 === 0) play(t, 0.5, (v) => pad(v, BED[(k / 128) % 4]!, { a: k ? 5 : 2.5, h: 8, d: 8, g: 0.5, dark: 420, open: 800, width: 0.8 }));
+      if (k % 32 === 0) play(t, 0, (v) => breathe(v, 0.2));
       if (k % 64 === 24 && rnd() < 0.75) play(t + rnd() * 2, 1, (v) => bowed(v, pick([31, 36, 39, 43, 44], rnd()), 0.07, { a: 2.2, d: 4, pan: rnd() * 1.6 - 0.8 }));
       if (k % 96 === 60 && rnd() < 0.6) play(t + rnd(), 1, (v) => faraway(v, 60 + rnd() * 50, 0.24));
       if (k % 256 === 200) play(t, 0.8, (v) => felt(v, pick([24, 27, 19], rnd()), 0.13, { pan: rnd() - 0.5, long: 1.5 }));
@@ -134,17 +134,17 @@ const KICKS: readonly (readonly number[])[] = [[0, 10], [0, 6, 10], [0, 4, 6, 8,
 const urgency = (k: number): number => Math.min(1, k / (30 * 32));
 const escape: Part[] = [
   {
-    name: 'engine', level: db(-8.5),
+    name: 'engine', level: db(-9.5),
     write: ({ k, t, play }) => {
       const p = k >> 5, x = urgency(k), double = p >= 14;
       if (!double && k % 2) return;
       const root = (p < 8 ? EARLY : LATE)[p % 8]!, s = k % 8, up = s === 3 || s === 6 ? 12 : 0;
       const g = (s === 0 ? 0.6 : 0.42) * (double && k % 2 ? 0.6 : 1) * (0.75 + 0.35 * x);
-      play(t, 0.04, (v) => pluck(v, root + up, g, 260 + 1250 * x * x + (s === 0 ? 160 : 0), double ? 0.13 : 0.2));
+      play(t, 0.04, (v) => pluck(v, root + up, g, 420 + 1300 * x * x + (s === 0 ? 160 : 0), double ? 0.13 : 0.2));
     },
   },
   {
-    name: 'drums', level: db(-7.5),
+    name: 'drums', level: db(-8.5),
     write: ({ k, t, rnd, play }) => {
       const p = k >> 5, x = urgency(k), s = k % 16;
       if (k % 256 === 0) play(t, 0.6, (v) => { drum(v, 34, 1.5, 1.1, 0.7); v.modal({ f: 96, set: PLATE, d: 1.8, g: 0.2 }); });
@@ -212,7 +212,7 @@ const SURFACE: { chord: readonly number[]; tune: Tune }[] = [
 const AFTER: readonly (readonly number[])[] = [[0, 12, 20, 25], [0, 12, 19, 24]];
 const surface: Part[] = [
   {
-    name: 'light', level: db(-3),
+    name: 'light', level: db(-10.5),
     write: ({ k, t, play }) => {
       if (k % 32) return;
       const p = k / 32, c = SURFACE[p];
@@ -226,7 +226,7 @@ const surface: Part[] = [
     },
   },
   {
-    name: 'pulse', level: db(-5),
+    name: 'pulse', level: db(-11),
     write: ({ k, t, play }) => {
       // From the seventh chord on the building's hum is back, swelling every four seconds.
       if (k % 32 || k < 6 * 32) return;
@@ -243,7 +243,7 @@ const surface: Part[] = [
 /** Seconds: high buzz gone, strings gone, machines gone, hum gone, then the ladder, then the chord. */
 export const BLACKOUT = { buzz: 3, strings: 6, machines: 9, hum: 12, ladder: 13.6, chord: 25.5 } as const;
 const blackout: Part[] = [{
-  name: 'all', level: db(-2),
+  name: 'all', level: db(-9.5),
   write: ({ k, t, rnd, play }) => {
     if (k !== 0) return;
     const B = BLACKOUT;

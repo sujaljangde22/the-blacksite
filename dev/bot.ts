@@ -4,7 +4,7 @@ import { footprint } from '../src/core/solid';
 import { BOARDS, isSolved, sides } from '../src/core/circuit';
 import { TILE, type GameEvent, type RoomId, type ZoneId } from '../src/core/types';
 import { NO_INPUT, type PlayerInput, type World } from '../src/core/world';
-import { cross, DT } from './stealth';
+import { cross, DT, DT_RUN } from './stealth';
 
 /** One tick of time. The headless driver steps the world itself; the browser driver waits for a frame. */
 export interface Driver { world(): World; tick(input: PlayerInput): Promise<void> | void; closeOverlay(): void }
@@ -38,6 +38,8 @@ export class Bot {
   careful = false;
   /** Seconds to stay unseen on arrival, for things that take a moment. */
   linger = 1;
+  /** Run when planning, for the escape. */
+  hurry = false;
   constructor(private readonly d: Driver) {}
   get w(): World { return this.d.world(); }
   private fail(why: string): never {
@@ -58,14 +60,14 @@ export class Bot {
     for (let tries = 0; tries < most; tries++) {
       const w = this.w;
       if (w.room.id !== room || w.over) return true;
-      const plan = cross(w, this.tile, goals, { stay, margin: tries < 3 ? 8 : 2 });
+      const plan = cross(w, this.tile, goals, { stay, margin: tries < 3 ? 8 : 2, run: this.hurry });
       if (!plan.ok) { await this.wait(1); continue; }
       for (const [x, y] of plan.path) {
         const gx = (x + 0.5) * TILE, gy = (y + 0.5) * TILE;
-        for (let k = 0; k < DT * 60; k++) {
+        for (let k = 0; k < Math.round((this.hurry ? DT_RUN : DT) * 60); k++) {
           const p = this.w.player, dx = gx - p.x, dy = gy - p.y;
           if (this.w.room.id !== room || this.w.over) return true;
-          await this.d.tick({ ...NO_INPUT, mx: Math.abs(dx) > 1 ? Math.sign(dx) : 0, my: Math.abs(dy) > 1 ? Math.sign(dy) : 0 });
+          await this.d.tick({ ...NO_INPUT, run: this.hurry, mx: Math.abs(dx) > 1 ? Math.sign(dx) : 0, my: Math.abs(dy) > 1 ? Math.sign(dy) : 0 });
         }
       }
       const [x, y] = this.tile;
@@ -165,6 +167,13 @@ export class Bot {
     this.d.closeOverlay();
     this.log.push(`  power: ${on.join(', ') || 'nothing'}`);
     await this.wait(1);
+  }
+  /** During the escape: put one zone in the dark for ten seconds. */
+  async blackout(panel: string, z: ZoneId): Promise<void> {
+    await this.use(panel, 'Use power panel');
+    if (!this.w.toggleZone(panel, z)) this.fail(`panel refused to black out ${z}`);
+    this.d.closeOverlay();
+    this.log.push(`  blackout: ${z}`);
   }
   async solve(id: string): Promise<void> {
     await this.use(id, 'Use terminal');

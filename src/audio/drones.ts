@@ -21,7 +21,7 @@ const ORDERLY: Record<DroneMood, Feel> = {
   return: { speed: 0.9, shake: 9.5, edge: 0, level: 0.9, call: [36, 31, 1, 4, 0.42, 0] },
   suspicious: { speed: 1.16, shake: 15, edge: 0.3, level: 1.25, call: [37, 42, 0.36, 1.5, 0.52, 0.4] },
   search: { speed: 1.24, shake: 17, edge: 0.4, level: 1.3, call: [42, 37, 0.5, 1, 0.46, 0.5] },
-  chase: { speed: 1.62, shake: 27, edge: 1, level: 2.1, call: [44, 43, 0.125, 0.25, 0.55, 1] },
+  chase: { speed: 1.62, shake: 27, edge: 1, level: 1.35, call: [44, 43, 0.125, 0.25, 0.55, 1] },
 };
 /** The Porter has no song, only gears and a tired steering servo. */
 const PORTER: Record<DroneMood, Feel> = {
@@ -29,7 +29,7 @@ const PORTER: Record<DroneMood, Feel> = {
   return: { speed: 0.88, shake: 4.4, edge: 0.05, level: 0.9, call: [15, 12, 1.5, 4, 0.42, 0] },
   suspicious: { speed: 0.72, shake: 6.5, edge: 0.35, level: 1.2, call: [18, 25, 0.5, 2, 0.8, 0.3] },
   search: { speed: 1.2, shake: 7, edge: 0.45, level: 1.3, call: [25, 18, 0.7, 1.4, 0.75, 0.4] },
-  chase: { speed: 1.95, shake: 12, edge: 1, level: 2, call: [27, 33, 0.25, 0.5, 0.8, 1] },
+  chase: { speed: 1.95, shake: 12, edge: 1, level: 1.35, call: [27, 33, 0.25, 0.5, 0.8, 1] },
 };
 
 class Machine {
@@ -97,16 +97,16 @@ class Machine {
       }
     } else {
       // Gear train under load, one chipped tooth, and the belly of the thing rolling over.
-      const cogs = run(k.noise('cogs', k.gain(0.95, body)));
+      const cogs = run(k.noise('cogs', k.gain(1.7, body)));
       cogs.connect(rough);
       glide(cogs.playbackRate, (f) => f.speed, 0.25);
-      const belly = k.filter('lowpass', 260, 0.9, k.gain(0.62, chop));
-      glide(belly.frequency, (f) => 230 + 420 * f.edge);
+      const belly = k.filter('lowpass', 420, 0.9, k.gain(0.46, chop));
+      glide(belly.frequency, (f) => 420 + 520 * f.edge);
       for (const [r, g] of [[1, 0.5], [1.496, 0.26], [2.013, 0.3]] as const) {
         const o = run(k.osc('sawtooth', 50, k.gain(g, belly)));
         glide(o.frequency, (f) => 44 * r * f.speed, 0.28);
       }
-      run(k.noise('brown', k.filter('bandpass', 170, 0.7, k.gain(0.8, chop))));
+      run(k.noise('brown', k.filter('bandpass', 190, 0.7, k.gain(0.6, chop))));
     }
 
     // The call: a breathy sine for one, a servo for the other.
@@ -126,7 +126,7 @@ class Machine {
       this.nextCall = t + (first ? 0.4 : 0.12);
     }
     const near = Math.max(0, Math.min(1, v.near)), awake = Math.max(0, Math.min(1, v.awake));
-    this.level.set(near ** 1.5 * awake ** 1.2 * feel.level * (this.type === 'orderly' ? 0.135 : 0.115), t);
+    this.level.set(near ** 1.1 * awake ** 1.2 * feel.level * (this.type === 'orderly' ? 0.135 : 0.115), t);
     // Far away only the low part gets through the walls; asleep it has no top either.
     this.muffle.set(320 * 28 ** (near * (0.45 + 0.55 * awake)), t);
     this.pan.set(Math.max(-1, Math.min(1, v.pan)) * 0.85, t);

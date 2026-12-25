@@ -35,8 +35,8 @@ export class Hum {
     // Power dies faster than it gathers.
     const tau = v < this.now ? 0.09 : 0.2;
     this.now = v;
-    ease(this.level.gain, v ** 1.35 * db(-19.5), t, tau);
-    ease(this.tone.frequency, 260 + 900 * v, t, tau);
+    ease(this.level.gain, v ** 1.35 * db(-21), t, tau);
+    ease(this.tone.frequency, 320 + 1500 * v, t, tau);
   }
 }
 
@@ -59,7 +59,7 @@ export class Alarm {
     const k = this.mix.kit;
     const out = k.gain(0, this.mix.world);
     out.connect(k.gain(0.6, this.mix.hall));
-    ease(out.gain, db(-22), t, 0.09);
+    ease(out.gain, db(-24.5), t, 0.09);
 
     // Turning away: quieter, duller and to the side.
     const pan = k.pan(0, out);

@@ -5,15 +5,16 @@ import { TILE } from '../src/core/types';
 import { NO_INPUT, type World } from '../src/core/world';
 import { fork } from './fork';
 
-/** One tile per step: 64 px/s, a little under walking pace. */
-export const DT = 0.25;
+/** Seconds per tile: a little under walking pace, and a little under running pace. */
+export const DT = 0.25, DT_RUN = 0.15;
 interface Eye { x: number; y: number; facing: number; fov: number; lit: number; dark: number; near: number }
 
 export interface Crossing { ok: boolean; seconds: number; waited: number; path: [number, number][] }
-export interface Options { limit?: number; /** Seconds the far end must also stay unseen. */ stay?: number; /** Extra pixels of care. */ margin?: number }
+export interface Options { limit?: number; /** Seconds the far end must also stay unseen. */ stay?: number; /** Extra pixels of care. */ margin?: number; run?: boolean }
 
 /** Search over place and time. The player is parked out of the world while a copy of it runs ahead. */
-export function cross(real: World, from: [number, number], to: [number, number][], { limit = 60, stay = 0, margin = 6 }: Options = {}): Crossing {
+export function cross(real: World, from: [number, number], to: [number, number][], { limit = 60, stay = 0, margin = 6, run = false }: Options = {}): Crossing {
+  const DT = run ? DT_RUN : 0.25;
   const w = fork(real), g = w.grid, n = g.w * g.h, layers = Math.ceil((limit + stay) / DT);
   Object.assign(w.player, { x: -4000, y: -4000, hiddenIn: 'nowhere', aim: null });
   const goals = to.map(([x, y]) => y * g.w + x);
@@ -22,13 +23,13 @@ export function cross(real: World, from: [number, number], to: [number, number][
   const moving = w.room.lights.some((l) => l.rotor), cache = new Map<number, boolean>();
   let lit = '';
   for (let t = 1; t <= layers; t++) {
-    for (let k = 0; k < DT * 60; k++) w.step(NO_INPUT, 1 / 60);
+    for (let k = 0; k < Math.round(DT * 60); k++) w.step(NO_INPUT, 1 / 60);
     w.over = null;
     w.drain();
     const now = Object.values(w.state.zones).join() + g.version;
     if (moving || now !== lit) { cache.clear(); lit = now; }
     const eyes: Eye[] = [
-      ...w.drones.filter((d) => d.awake > 0.5).map((d) => { const s = d.type === 'orderly' ? ORDERLY : PORTER; return { x: d.x, y: d.y, facing: d.facing, fov: s.fov, lit: s.lit, dark: s.dark, near: d.type === 'porter' ? 58 : 40 }; }),
+      ...w.drones.filter((d) => d.awake > 0.5).map((d) => { const s = d.type === 'orderly' ? ORDERLY : PORTER; return { x: d.x, y: d.y, facing: d.facing, fov: s.fov, lit: s.lit, dark: s.dark, near: d.type === 'porter' ? (run ? 72 : 58) : run ? 48 : 40 }; }),
       ...w.cameras.filter((c) => c.on).map((c) => ({ x: c.cone[0], y: c.cone[1], facing: c.facing, fov: CAMERA.fov, lit: CAMERA.lit, dark: CAMERA.dark, near: 0 })),
     ];
     const seen = (i: number): boolean => {

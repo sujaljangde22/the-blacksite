@@ -1,5 +1,6 @@
 // Viewer for light and effects.
 // ?page=lit|dark|mixed|cones|rotor|alarm|power|shutter|fx|table, or ?page=room&id=lab with the real simulation.
+// &alarm=core forces an alarm in that zone of a real room
 // &x= &y= camera in tiles  &calm=1 reduced flashing  &freeze=2.5 stop time there  &plain=1 stand-in art  &on=ward,test  &mood=chase  &stay=1 player still
 import * as Phaser from 'phaser';
 import type { ActorsViewApi, LightFrame, RoomViewApi } from '../src/contracts';
@@ -248,6 +249,7 @@ class Dev extends Phaser.Scene {
       }
       player = w.player;
       if (w.over) w.over = null;
+      if (q.has('alarm')) w.alarm = { zone: q.get('alarm') as ZoneId, left: 9 };
       frame = { time: w.time, dt, zones: w.state.zones, since: w.since, grid: w.grid, gridVersion: w.grid.version, player, drones: w.drones, cameras: w.cameras, alarm: w.alarm?.zone ?? null, pulse: 0.5 + 0.5 * Math.sin(t * 0.9) };
     } else {
       const zones = this.zones(t);
