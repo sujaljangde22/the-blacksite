@@ -14,6 +14,7 @@ export function doorOpens(door: DoorObj, s: GateState, from: Dir): 'yes' | 'unpo
   return 'yes';
 }
 export const ductOpens = (o: DuctObj, s: GateState): boolean => o.fanZone === null || !s.zones[o.fanZone];
-export const laserBlocks = (o: LaserObj, s: GateState): boolean => s.zones[o.zone] && !s.flags.includes('laser');
+/** Dead for good once the reactor restarts: a beam coming back after a blackout could shut someone in. */
+export const laserBlocks = (o: LaserObj, s: GateState): boolean => s.zones[o.zone] && !s.flags.includes('laser') && !s.flags.includes('restarted');
 export const maglockOpens = (o: MaglockObj, s: GateState, from: Dir): boolean => from === o.insideDir || o.zones.every((z) => !s.zones[z]);
 export const containerBlocks = (s: GateState): boolean => !s.flags.includes('crane');

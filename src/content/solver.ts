@@ -190,7 +190,7 @@ function buildSite(rooms: Rooms): Site {
         map.each({ x: r.x - 1, y: r.y, w: r.w + 2, h: r.h }, (_, x, y) => around.add(at(x, y)));
         map.each({ x: r.x, y: r.y - 1, w: r.w, h: r.h + 2 }, (_, x, y) => around.add(at(x, y)));
         around.delete(-1);
-        const state = o.kind === 'container' ? memo(CRANE, 0, 0, (c) => (containerBlocks(unpack(c)) ? 0 : 1)) : memo(LASER | zoneBit(o.zone), 0, 0, (c) => (laserBlocks(o, unpack(c)) ? 0 : 1));
+        const state = o.kind === 'container' ? memo(CRANE, 0, 0, (c) => (containerBlocks(unpack(c)) ? 0 : 1)) : memo(LASER | RESTARTED | zoneBit(o.zone), 0, 0, (c) => (laserBlocks(o, unpack(c)) ? 0 : 1));
         for (const a of around) for (const b of around) link(o.id, a, b, state);
       } else if (o.kind === 'duct') {
         const pair = rooms[o.to.room]?.objects.find((d) => d.id === o.to.duct);

@@ -1,8 +1,8 @@
 // The whole game, without drawing: movement, power, doors, drones, noise, items, saving, the escape.
-import { CAMERA, DOOR, ESCAPE, LOGS_FOR_BLACKOUT, NOISE, PLAYER, POWER, SENSE } from './config';
+import { CAMERA, DOOR, ESCAPE, FOG, LOGS_FOR_BLACKOUT, NOISE, PLAYER, POWER, SENSE } from './config';
 import { BOARDS, isSolved, type Board } from './circuit';
 import { Drone, senseRate, type DroneCtx } from './drone';
-import { doorOpens, ductOpens, isOn } from './gates';
+import { doorOpens, ductOpens, isOn, laserBlocks } from './gates';
 import { RoomGrid } from './grid';
 import { angleDiff, canSee, castFan, castRay, falloff, rotorAt, type SightGrid } from './sight';
 import { footprint } from './solid';
@@ -208,12 +208,14 @@ export class World {
     get player() { return world.player; },
     get alarmLeft() { return world.alarm?.left ?? 0; },
     zoneOn: (z) => world.zoneOn(z),
+    clear: (x, y) => world.clearAt(x, y),
     pass: (tx, ty, type, dark) => world.dronePass(tx, ty, type, dark),
     raiseAlarm: (d) => world.raiseAlarm(d),
     emit: (e) => world.emit(e),
     random: () => world.random(),
   }))(this);
 
+  private clearAt(x: number, y: number): number { return this.state.zones[FOG.zone] && this.grid.zoneAt(x, y) === FOG.zone ? FOG.sight : 1; }
   private dronePass(tx: number, ty: number, type: 'orderly' | 'porter', dark: boolean): boolean {
     if (this.grid.solid(tx, ty)) {
       const door = this.doorAt(tx, ty);
@@ -327,7 +329,7 @@ export class World {
 
   private gateWants(o: MaglockObj | LaserObj | ContainerObj | LiftObj): boolean {
     switch (o.kind) {
-      case 'laser': return !this.state.zones[o.zone] || this.has('laser');
+      case 'laser': return !laserBlocks(o, this.state);
       case 'container': return this.has('crane');
       case 'lift': return this.has('liftHere');
       case 'maglock': {
@@ -443,8 +445,8 @@ export class World {
     }
     if (p.move !== 'sneak' && this.debrisCool <= 0 && this.room.objects.some((o) => o.kind === 'debris' && this.overlaps(o, p.x, p.y, 2, 2))) {
       this.debrisCool = 0.55;
-      p.noise = NOISE.debris * hum;
-      this.noise(p.x, p.y, NOISE.debris * hum, 'debris');
+      p.noise = NOISE.debris;
+      this.noise(p.x, p.y, NOISE.debris, 'debris');
     }
   }
   /** Returns true while aiming. */
@@ -539,7 +541,7 @@ export class World {
       let ty = c.def.y;
       while (ty < this.grid.h - 1 && ty < c.def.y + 3 && this.grid.opaque(c.def.x, ty)) ty++;
       const ox = c.x, oy = ty === c.def.y ? c.y : ty * TILE + 1;
-      const arc = (CAMERA.fov * Math.PI) / 180, d = Math.hypot(p.x - ox, p.y - oy), range = p.lit ? CAMERA.lit : CAMERA.dark;
+      const arc = (CAMERA.fov * Math.PI) / 180, d = Math.hypot(p.x - ox, p.y - oy), clear = this.clearAt(ox, oy), range = (p.lit ? CAMERA.lit : CAMERA.dark) * clear;
       c.seeing = p.hiddenIn === null && d <= range && Math.abs(angleDiff(Math.atan2(p.y - oy, p.x - ox), c.facing)) <= arc / 2 && canSee(this.grid, ox, oy, p.x, p.y);
       c.awareness = c.seeing ? Math.min(1, c.awareness + senseRate(d, range, p.move, this.opts.relaxed) * dt) : Math.max(0, c.awareness - SENSE.decay * dt);
       if (c.awareness >= 1 && c.rest <= 0) {
@@ -548,8 +550,8 @@ export class World {
         const near = this.drones.filter((o) => o.active).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
         near?.alert(p, this.ctx, true);
       }
-      c.cone = castFan(this.grid, ox, oy, c.facing, arc, CAMERA.lit);
-      c.coneDark = castFan(this.grid, ox, oy, c.facing, arc, CAMERA.dark);
+      c.cone = castFan(this.grid, ox, oy, c.facing, arc, CAMERA.lit * clear);
+      c.coneDark = castFan(this.grid, ox, oy, c.facing, arc, CAMERA.dark * clear);
     }
   }
   private updateAlarm(dt: number): void {

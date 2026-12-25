@@ -2,10 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { makeWorld, put, run, use } from './fixture';
 import { newState, parseSave } from '../src/core/state';
 import { parseSettings, DEFAULTS } from '../src/core/settings';
-import type { DroneDef } from '../src/core/types';
+import type { DroneDef, GameState } from '../src/core/types';
 
 const orderly = (over: Partial<DroneDef> = {}): DroneDef => ({ id: 'o', type: 'orderly', zone: 'ward', route: [[12, 6], [12, 9]], ...over });
 const on = { ...newState().zones, ward: true, test: false };
+
+describe('rules from the design', () => {
+  it('the hum hides footsteps but not broken glass', () => {
+    const w = makeWorld({}, { zones: on });
+    put(w, 5, 9);
+    const glass = run(w, 1, { mx: 1 }).find((e) => e.type === 'noise' && e.source === 'debris');
+    expect(glass).toMatchObject({ r: 80 });
+  });
+  it('freezing fog halves what drones see in the powered Cold Store', () => {
+    const cold = { zones: [{ zone: 'cold' as const, x: 0, y: 0, w: 32, h: 12 }], drones: [orderly({ zone: 'cold', route: [[4, 7]] })], lights: [{ x: 8, y: 6, r: 14, zone: 'cold' as const, tint: 'cold' as const }] };
+    const w = makeWorld(cold, { zones: { ...newState().zones, cold: true } });
+    const reach = () => { const d = w.drones[0]; let far = 0; for (let i = 0; i < d.cone.length; i += 2) far = Math.max(far, Math.hypot(d.cone[i] - d.x, d.cone[i + 1] - d.y)); return far; };
+    run(w, 0.1);
+    expect(reach()).toBeLessThanOrEqual(3.5 * 16 + 0.01);
+    expect(reach()).toBeGreaterThan(2 * 16);
+  });
+  it('lasers stay off once the reactor has restarted, so nobody is shut in', () => {
+    const laser = { kind: 'laser' as const, id: 'beam', x: 9, y: 3, w: 1, h: 8, axis: 'v' as const, zone: 'ward' as const };
+    const blocked = (flags: GameState['flags']) => { const w = makeWorld({ objects: [laser] }, { zones: on, flags }); run(w, 6, { mx: 1 }); return w.player.x < 9 * 16; };
+    expect(blocked([])).toBe(true);
+    expect(blocked(['restarted'])).toBe(false);
+  });
+});
 
 describe('moving', () => {
   it('moves at the set speeds and stops at walls', () => {

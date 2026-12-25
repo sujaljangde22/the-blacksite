@@ -11,7 +11,7 @@ export const PLAYER = {
 } as const;
 
 export const NOISE = {
-  /** In dark, silent zones. Halved in lit, humming zones. */
+  /** Footsteps are for dark, silent zones and halve in lit, humming ones. Nothing hides the rest. */
   walk: 2 * TILE, run: 5 * TILE,
   debris: 5 * TILE, bolt: 6 * TILE, manualDoor: 5 * TILE,
   machine: 11 * TILE, valve: 9 * TILE, crane: 30 * TILE,
@@ -21,6 +21,9 @@ export const ORDERLY = { patrol: 44, look: 58, chase: 100, fov: 70, lit: 7 * TIL
 /** A porter carries its own lamp, so shadow gives no extra cover inside its narrow beam. */
 export const PORTER = { patrol: 30, look: 42, chase: 88, fov: 38, lit: 6 * TILE, dark: 5 * TILE, hearing: 1.6, turn: 2.6, reserve: 0 } as const;
 export const CAMERA = { fov: 44, lit: 8 * TILE, dark: 3 * TILE } as const;
+
+/** Freezing fog, in this zone while it is powered. Everyone inside sees this much of their usual distance. */
+export const FOG = { zone: 'cold', sight: 0.5 } as const;
 
 export const SENSE = {
   /** Seconds to fill awareness from 0 to 1 at point-blank and at the edge of sight. */

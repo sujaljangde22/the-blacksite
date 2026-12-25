@@ -15,6 +15,8 @@ export interface DroneCtx {
   player: { x: number; y: number; lit: boolean; move: MoveMode; hiddenIn: string | null };
   alarmLeft: number;
   zoneOn(z: ZoneId | null): boolean;
+  /** Share of its usual range that can be seen from here. */
+  clear(x: number, y: number): number;
   /** Can this drone fly over the tile? `dark` allows unlit zones. */
   pass(tx: number, ty: number, type: DroneDef['type'], dark: boolean): boolean;
   raiseAlarm(d: Drone): void;
@@ -101,9 +103,9 @@ export class Drone implements DroneSim {
       case 'chase': this.chase(dt, ctx); break;
       case 'return': this.goBack(dt, ctx); break;
     }
-    const arc = this.spec.fov * RAD;
-    this.cone = castFan(ctx.grid, this.x, this.y, this.facing, arc, this.spec.lit);
-    this.coneDark = castFan(ctx.grid, this.x, this.y, this.facing, arc, this.spec.dark);
+    const arc = this.spec.fov * RAD, clear = ctx.clear(this.x, this.y);
+    this.cone = castFan(ctx.grid, this.x, this.y, this.facing, arc, this.spec.lit * clear);
+    this.coneDark = castFan(ctx.grid, this.x, this.y, this.facing, arc, this.spec.dark * clear);
   }
 
   private updatePower(dt: number, ctx: DroneCtx): void {
@@ -136,7 +138,7 @@ export class Drone implements DroneSim {
   private look(dt: number, ctx: DroneCtx): void {
     const p = ctx.player;
     const dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy);
-    const range = p.lit ? this.spec.lit : this.spec.dark;
+    const range = (p.lit ? this.spec.lit : this.spec.dark) * ctx.clear(this.x, this.y);
     const inCone = d <= range && Math.abs(angleDiff(Math.atan2(dy, dx), this.facing)) <= (this.spec.fov * RAD) / 2;
     this.sees = p.hiddenIn === null && (inCone || d < 15) && canSee(ctx.grid, this.x, this.y, p.x, p.y);
     if (this.sees) {
