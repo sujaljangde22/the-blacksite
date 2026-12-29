@@ -9,10 +9,14 @@
       html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; }
       #game { position: fixed; inset: 0; display: grid; place-items: center; }
       canvas { display: block; image-rendering: pixelated; outline: none; }
+      /* Taken away by main.ts as soon as it runs, so this is only ever read when it does not. */
+      #plain { position: fixed; left: 48px; top: 40%; max-width: 32em; margin: 0; color: #8fb0bf; font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; animation: late 0s 3s both; }
+      @keyframes late { from { visibility: hidden; } to { visibility: visible; } }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <p id="plain">Loading. If this message stays, this browser cannot run the game. Turn JavaScript on, or try a current version of Chrome, Edge, Firefox or Safari.</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

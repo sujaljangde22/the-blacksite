@@ -4,7 +4,7 @@ A top-down stealth escape game that runs in the browser. You wake in an undergro
 
 ## Run it
 
-You need Node 22 or newer.
+You need Node 22.18 or later in the 22 line, or Node 24.
 
 ```bash
 npm install
@@ -16,7 +16,7 @@ npm run dev
 
 Then open http://localhost:5173.
 
-To make a finished copy in `dist/` that any web server can host:
+To make a finished copy in `dist/` (this runs the tests first). Any web server can host it, from any folder:
 
 ```bash
 npm run build
@@ -25,6 +25,8 @@ npm run build
 ```bash
 npm run preview
 ```
+
+The game needs a keyboard and a current browser with WebGL. It says so if either is missing.
 
 ## Controls
 
@@ -35,14 +37,14 @@ npm run preview
 | Run, loud | Shift |
 | Use | E |
 | Throw a bolt | Hold Q to aim, let go to throw |
-| Wrist device: items, logs, map | Tab |
-| Pause | Esc |
+| Wrist device: items, logs, map | Tab or I |
+| Pause | Esc or P |
 
 All keys can be changed in Settings. Settings also has a Relaxed option, where drones take longer to notice you and the escape has an extra minute.
 
 ## Good to know
 
-- The game saves when you enter a room and when you use a power panel. It keeps one save.
+- The game saves when you enter a room and when you use a power panel. It keeps one save, in the browser. If the browser blocks storage you can still play, but the save is gone when the page closes.
 - There are ten logs, one hidden room and two endings.
 - All art and sound is made by the code when the game starts. There are no image or audio files.
 

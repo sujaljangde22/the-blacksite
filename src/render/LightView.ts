@@ -8,7 +8,7 @@ import { ACTOR_TEX } from '../art/actors';
 import { DECOR_SPRITES } from '../art/decor';
 import { castFan, type SightGrid } from '../core/sight';
 import { DECOR, TILE, type DroneMood, type LightDef, type RoomDef, type ZoneId } from '../core/types';
-import { colormapPixels, NAMES, STEPS, TINTS } from './colormap';
+import { colormapPixels, NAMES, TABLE_ROWS } from './colormap';
 import { LightBuffer, MARGIN, type Lamp, type Shape } from './LightBuffer';
 import { LightPipeline } from './LightPipeline';
 import { SurfaceMap } from './surface';
@@ -57,6 +57,8 @@ export class LightView implements LightViewApi {
   private readonly tableTex: Tex;
   /** Where fog may lie, one pixel per tile. Only in a room that has any. */
   private readonly fogTex: Tex | null;
+  /** Its pixels. Kept, because Phaser uploads this same array again after a lost picture. */
+  private readonly fogData: Uint8Array;
   private fog = -1;
   private readonly fixtures: Fixture[];
   private readonly spans: Span[] = [];
@@ -76,10 +78,11 @@ export class LightView implements LightViewApi {
     const tex = (data: Uint8Array, w: number, h: number): Tex =>
       this.renderer.createTexture2D(0, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.RGBA, data, w, h, false, true, false);
     this.surfaceTex = tex(this.surface.data, this.surface.w, this.surface.h);
-    this.tableTex = tex(colormapPixels(), NAMES.length, TINTS.length * STEPS);
+    this.tableTex = tex(colormapPixels(), NAMES.length, TABLE_ROWS);
 
     const foggy = room.zones.some((z) => z.zone === FOG.zone);
-    this.fogTex = foggy ? tex(new Uint8Array(room.grid.length * room.grid[0].length * 4), room.grid[0].length, room.grid.length) : null;
+    this.fogData = new Uint8Array(room.grid.length * room.grid[0].length * 4);
+    this.fogTex = foggy ? tex(this.fogData, room.grid[0].length, room.grid.length) : null;
 
     this.renderer.pipelines.addPostPipeline(LightPipeline.KEY, LightPipeline);
     this.camera.setPostPipeline(LightPipeline.KEY);
@@ -158,7 +161,7 @@ export class LightView implements LightViewApi {
   /** Fog fills its zone, stops at walls and closed doors, and creeps a little way out through open ones. */
   private uploadFog(g: SightGrid): void {
     if (!this.fogTex) return;
-    const cols = this.room.grid[0].length, rows = this.room.grid.length, out = new Uint8Array(cols * rows * 4);
+    const cols = this.room.grid[0].length, rows = this.room.grid.length, out = this.fogData.fill(0);
     let edge: number[] = [];
     for (const s of this.spans) if (s.zone === FOG.zone) {
       for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (!g.opaque(x, y)) edge.push(y * cols + x);

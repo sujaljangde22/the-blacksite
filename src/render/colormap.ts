@@ -79,9 +79,18 @@ export function lit(src: ColorName, tint: Tint, step: number): ColorName {
   return best;
 }
 
-/** RGBA pixels, one column per palette colour, STEPS rows per tint. Alpha of the first row carries SELF_LIT. */
+/** Rows of the texture: the answers, then the finder. */
+export const TABLE_ROWS = TINTS.length * STEPS + 1024;
+let pixels: Uint8Array | null = null;
+
+/**
+ * RGBA pixels, one column per palette colour, STEPS rows per tint. Alpha of the first row carries SELF_LIT.
+ * Below that comes the finder: which palette colour a painted pixel is, by the top five bits of its red (column),
+ * green and blue (row). One look there replaces comparing every pixel with all 32 colours. The same for every room, so made once.
+ */
 export function colormapPixels(): Uint8Array {
-  const out = new Uint8Array(NAMES.length * TINTS.length * STEPS * 4);
+  if (pixels) return pixels;
+  const out = new Uint8Array(NAMES.length * TABLE_ROWS * 4);
   TINTS.forEach((t, ti) => {
     for (let s = 0; s < STEPS; s++) NAMES.forEach((n, i) => {
       const v = PALETTE[lit(n, t, s)], o = ((ti * STEPS + s) * NAMES.length + i) * 4;
@@ -89,5 +98,19 @@ export function colormapPixels(): Uint8Array {
       out[o + 3] = ti === 0 && s === 0 ? (SELF_LIT[n] ?? 0) * 32 : 255;
     });
   });
+  const rgb = NAMES.map((n) => [PALETTE[n] >> 16, (PALETTE[n] >> 8) & 255, PALETTE[n] & 255]);
+  const first = TINTS.length * STEPS;
+  for (let b = 0; b < 32; b++) for (let g = 0; g < 32; g++) for (let r = 0; r < 32; r++) {
+    let best = 0, near = Infinity;
+    rgb.forEach(([pr, pg, pb], i) => {
+      // A palette colour always owns the cell it falls in; anything else goes to the nearest one.
+      const own = pr >> 3 === r && pg >> 3 === g && pb >> 3 === b;
+      const d = own ? -1 : (pr - r * 8 - 4) ** 2 + (pg - g * 8 - 4) ** 2 + (pb - b * 8 - 4) ** 2;
+      if (d < near) { near = d; best = i; }
+    });
+    const o = ((first + b * 32 + g) * NAMES.length + r) * 4;
+    out[o] = best; out[o + 3] = 255;
+  }
+  pixels = out;
   return out;
 }

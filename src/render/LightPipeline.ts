@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { PALETTE, type ColorName } from '../art/palette';
 import { VIEW_H, VIEW_W } from '../core/types';
 import { MAP_H, MAP_W } from './LightBuffer';
-import { NAMES, STEPS, TINTS } from './colormap';
+import { NAMES, STEPS, TABLE_ROWS, TINTS } from './colormap';
 
 type Tex = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
 
@@ -55,11 +55,16 @@ float stepOf(float b) {
 vec4 cones(vec2 at) { return texture2D(uCones, (at - uOrigin + 0.5) / MAP); }
 float coneIn(vec4 c, float mood) { return mood < 0.5 ? c.r : mood < 1.5 ? c.g : c.b; }
 vec4 table(float colour, float tint, float level) {
-  return texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, (tint * ${STEPS}.0 + level + 0.5) / ${NAMES.length ? TINTS.length * STEPS : 1}.0));
+  return texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, (tint * ${STEPS}.0 + level + 0.5) / ${TABLE_ROWS}.0));
+}
+/** Which palette colour was painted here. */
+float paletteIndex(vec3 src) {
+  vec3 q = floor(src * 31.875 + 0.0625);
+  return floor(texture2D(uTable, vec2((q.r + 0.5) / ${NAMES.length}.0, (${TINTS.length * STEPS}.0 + q.b * 32.0 + q.g + 0.5) / ${TABLE_ROWS}.0)).r * 255.0 + 0.5);
 }
 
 /** The lowest step a colour can be drawn at, because it gives off light of its own. */
-float selfLit(float colour) { return floor(texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, 0.5 / ${TINTS.length * STEPS}.0)).a * 8.0 + 0.1); }
+float selfLit(float colour) { return floor(texture2D(uTable, vec2((colour + 0.5) / ${NAMES.length}.0, 0.5 / ${TABLE_ROWS}.0)).a * 8.0 + 0.1); }
 
 /** Outline of a cone in the brightest or darkest tone of its mood. */
 vec3 edge(float mood, float bright) {
@@ -99,17 +104,9 @@ void main() {
   vec2 p = floor(outTexCoord * VIEW);
   p.y = VIEW.y - 1.0 - p.y;
   vec2 w = p + uCam;
-  vec3 src = texture2D(uMainSampler, outTexCoord).rgb;
-
-  // Which palette colour was painted here?
-  float colour = 0.0, near = 9.0;
-  for (int i = 0; i < ${NAMES.length}; i++) {
-    vec3 d = src - uPalette[i];
-    float e = dot(d, d);
-    if (e < near) { near = e; colour = float(i); }
-  }
-
   if (w.x < 0.0 || w.y < 0.0 || w.x >= uRoom.x || w.y >= uRoom.y) { gl_FragColor = vec4(uPalette[0], 1.0); return; }
+  vec3 src = texture2D(uMainSampler, outTexCoord).rgb;
+  float colour = paletteIndex(src);
   vec4 s = texture2D(uSurface, (w + 0.5) / uRoom);
   vec2 from = w + floor(s.rg * 255.0 + 0.5) - 128.0;
   bool isFloor = s.a > 0.9, isFace = s.a > 0.6 && s.a < 0.75, isBlock = s.a > 0.35 && s.a < 0.5;
@@ -259,5 +256,12 @@ export class LightPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipelin
       this.gl.activeTexture(this.gl.TEXTURE0);
     }
     this.bindAndDraw(target);
+  }
+
+  /** One of these is made per room. Phaser means to free its uniform records but walks them as a list, which they are not. */
+  override destroy(): this {
+    type Uniform = { location: Phaser.Renderer.WebGL.Wrappers.WebGLUniformLocationWrapper };
+    for (const s of this.shaders ?? []) for (const u of Object.values((s.uniforms ?? {}) as unknown as Record<string, Uniform>)) this.renderer.deleteUniformLocation(u.location);
+    return super.destroy();
   }
 }

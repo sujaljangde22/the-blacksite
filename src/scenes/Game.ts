@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { AppApi, DroneVoice, SceneData, SfxId, UiGame } from '../contracts';
 import { TILE, VIEW_H, VIEW_W, type Flag, type GameEvent, type GameState, type SwitchObj, type ZoneId } from '../core/types';
 import { NO_INPUT, World, type PlayerInput } from '../core/world';
-import { clearSave, loadSave, newState, storeSave } from '../core/state';
+import { clearSave, loadSave, newState, storeSave, type SaveFile } from '../core/state';
 import { ROOMS } from '../content/rooms';
 import { ROOM_NAMES, ZONES, zoneName } from '../content/zones';
 import { keyLabel, type Action } from '../core/settings';
@@ -40,6 +40,8 @@ export class Game extends Phaser.Scene implements UiGame {
   private camY = 0;
   private hints = new Set<string>();
   private attractClock = 0;
+  /** False when the browser refused to store the last save. */
+  private saved = true;
   /** Play time of the next tremor during the escape. */
   private nextTremor = 0;
 
@@ -54,7 +56,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.hints.clear();
     const settings = this.app.settings;
     // Read live, so changing it from the pause menu counts straight away.
-    const opts = { get relaxed() { return settings.senses === 'relaxed'; }, onSave: this.mode === 'attract' ? undefined : storeSave };
+    const opts = { get relaxed() { return settings.senses === 'relaxed'; }, onSave: this.mode === 'attract' ? undefined : (f: SaveFile) => { this.saved = storeSave(f); } };
     const save = this.mode === 'continue' ? loadSave() : null;
     this.world = new World(ROOMS, save ?? { fresh: newState() }, opts);
     this.seasoned = this.state.visited.length > 2;
@@ -269,7 +271,7 @@ export class Game extends Phaser.Scene implements UiGame {
       case 'machine': if (e.on) play('machine', this.atObj(e.id)); break;
       case 'switch': this.switched(e.action, e.id); break;
       case 'flag': { const t = FLAG_TOAST[e.flag]; if (t) this.toast(t, 'info'); if (e.flag === 'laser') play('laserOff'); if (e.flag === 'primed') play('primed'); break; }
-      case 'checkpoint': play('checkpoint'); this.toast('Saved', 'save'); break;
+      case 'checkpoint': play('checkpoint'); this.toast(this.saved ? 'Saved' : 'Saved for this visit only', 'save'); break;
       case 'open':
         if (e.overlay === 'log') { play('log'); this.open('wrist', { log: e.id }); } else this.open(e.overlay, { id: e.id });
         break;
