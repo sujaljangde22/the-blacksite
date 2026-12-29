@@ -174,8 +174,6 @@ void main() {
   vec2 at = from;
   float up = 0.0;
   if (isFace) { up = floor((from.y - w.y - 2.0) / 1.4 + 0.5); at.y = from.y - floor(up * 0.4); }
-  // In fog a beam is a soft shape: its border scatters and has no outline.
-  if (fogged && isFloor) at += floor((vec2(d1, d2) - 0.5) * 9.0);
   vec4 C = cones(at);
   float mood = C.b > 0.2 ? 2.0 : C.g > 0.2 ? 1.0 : 0.0;
   float v = coneIn(C, mood);
@@ -184,8 +182,9 @@ void main() {
     bool band = inner ? v > 0.85 : v > 0.4;
     float tone = 5.0 + mood;
     float low = 1.0;
+    // Fog softens what a beam lights, never its outline: where it reaches has to be readable everywhere.
     if (fogged) colour = min(colour, ${NAMES.indexOf('mist')}.0);
-    else if (isFloor) {
+    if (isFloor) {
       low = min(min(coneIn(cones(at + vec2(1.0, 0.0)), mood), coneIn(cones(at - vec2(1.0, 0.0)), mood)),
                 min(coneIn(cones(at + vec2(0.0, 1.0)), mood), coneIn(cones(at - vec2(0.0, 1.0)), mood)));
     }
