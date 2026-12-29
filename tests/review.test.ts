@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { makeWorld, put, run, use } from './fixture';
 import { newState } from '../src/core/state';
+import { World } from '../src/core/world';
+import { ESCAPE } from '../src/core/config';
+import { ROOMS } from '../src/content/rooms';
 import type { DroneDef, GameState } from '../src/core/types';
 
 const orderly = (over: Partial<DroneDef> = {}): DroneDef => ({ id: 'o', type: 'orderly', zone: 'ward', route: [[12, 6], [12, 9]], ...over });
@@ -67,6 +70,16 @@ describe('the escape', () => {
     const saves = (state: Partial<GameState>) => { const w = makeWorld({ spawns: { start: { x: 1, y: 4, dir: 'n' } } }, state); run(w, 0.1); return use(w).filter((e) => e.type === 'checkpoint' || e.type === 'open').map((e) => e.type); };
     expect(saves({ zones: both })).toEqual(['checkpoint', 'open']);
     expect(saves(escape(8))).toEqual(['open']);
+  });
+  it('trying again after time runs out follows the senses setting of the moment', () => {
+    const opts = { relaxed: false }, first = makeWorld({}, escape(125));
+    const start = structuredClone(first.state);
+    const w = new World({ ...ROOMS, lab: first.room }, { checkpoint: { ...start, escape: { remaining: 0.05, usedPanels: [] } }, escapeStart: start }, opts);
+    run(w, 0.5);
+    expect(w.over).toBe('timeUp');
+    opts.relaxed = true;
+    w.restart();
+    expect(w.state.escape!.remaining).toBe(ESCAPE.time + ESCAPE.relaxedExtra);
   });
   it('leaving the lobby does not make the lift start again', () => {
     const w = makeWorld({}, { ...escape(), flags: ['restarted', 'liftCalled'] });

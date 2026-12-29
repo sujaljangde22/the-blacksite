@@ -23,6 +23,11 @@ const NOTES: Partial<Record<string, string>> = {
 /** Rows of each column, matched by height so left and right lead somewhere sensible. */
 const LY = [68, 84, 100, 130, 146, 162, 192, 243];
 const RY = [...ACTIONS.map((_, i) => 68 + i * 15), 225];
+/** Puts the fixed extra keys back beside the chosen ones, except where the player has given one of them a main job. */
+function extras(keys: Settings['keys']): void {
+  const main = new Set(ACTIONS.map((a) => keys[a][0]));
+  for (const a of ACTIONS) keys[a] = [keys[a][0], ...DEFAULTS.keys[a].slice(1).filter((c) => !main.has(c))];
+}
 const LX = 28, LW = 200, RX = 256, RW = 196;
 
 export class SettingsScene extends Screen {
@@ -64,6 +69,10 @@ export class SettingsScene extends Screen {
   private setSenses(v: Settings['senses']): void { if (this.s.senses !== v) { this.s.senses = v; this.changed(); this.sfx('uiSelect'); } }
   private go(col: number, row: number): void { if (col !== this.col || row !== this.row) { this.col = col; this.row = row; this.sfx('uiMove'); } }
 
+  protected get everyKey(): boolean { return this.waiting !== null; }
+  /** A click anywhere keeps the old key. */
+  private keep(): boolean { if (!this.waiting) return false; this.waiting = null; this.sfx('uiBack'); return true; }
+  protected clickAway(): void { this.keep(); }
   protected raw(e: KeyboardEvent): boolean {
     if (!this.waiting) return false;
     e.preventDefault();
@@ -74,9 +83,10 @@ export class SettingsScene extends Screen {
     const s = this.s, taken = ACTIONS.find((b) => b !== a && s.keys[b].includes(code));
     if (taken && s.keys[taken][0] !== code) { this.say(`${keyLabel(code)} always means ${ACTION_NAMES[taken].toLowerCase()}. Try another.`); this.sfx('uiBack'); return true; }
     const old = s.keys[a][0];
-    if (taken) { s.keys[taken] = [old, ...s.keys[taken].slice(1).filter((c) => c !== old)]; this.say(`${ACTION_NAMES[taken]} is now ${keyLabel(old)}.`); }
+    if (taken) { s.keys[taken][0] = old; this.say(`${ACTION_NAMES[taken]} is now ${keyLabel(old)}.`); }
     else this.say('');
-    s.keys[a] = [code, ...s.keys[a].slice(1).filter((c) => c !== code)];
+    s.keys[a][0] = code;
+    extras(s.keys);
     this.waiting = null; this.changed(); this.sfx('uiSelect');
     return true;
   }
@@ -135,12 +145,12 @@ export class SettingsScene extends Screen {
     const c: ColorName = on ? 'glow' : 'frost';
     const end = p.text(x, y, r.label, c);
     if (on) p.rect(x - 9, y + 1, 4, 5, 'glow').rect(x - 5, y + 2, 2, 1, 'cyan').rect(x - 5, y + 4, 2, 1, 'cyan');
-    this.hot(`row:${col}:${i}`, x - 10, y - 4, w + 12, 14, { enter: () => { if (!this.waiting) this.go(col, i); }, click: () => { if (!this.waiting) { this.go(col, i); this.act(r); } } });
+    this.hot(`row:${col}:${i}`, x - 10, y - 4, w + 12, 14, { enter: () => { if (!this.waiting) this.go(col, i); }, click: () => { if (!this.keep()) { this.go(col, i); this.act(r); } } });
     const leader = (to: number) => p.dots(end + 5, y + 5, to - end - 9, on ? 'cyan' : 'slate', 3);
     if (r.kind === 'volume') {
       const sx = x + w - 77; leader(sx);
       punchSlider(p, sx, y, this.s[r.id], on);
-      const set = (px: number) => { this.col = col; this.row = i; this.setVolume(r.id, Math.ceil((px - sx + 2) / 8) / 10); };
+      const set = (px: number) => { if (this.keep()) return; this.col = col; this.row = i; this.setVolume(r.id, Math.ceil((px - sx + 2) / 8) / 10); };
       this.hot(`slide:${r.id}`, sx - 6, y - 4, 88, 14, { enter: () => { if (!this.waiting) this.go(col, i); }, click: set, drag: set });
     } else if (r.kind === 'flag' || r.kind === 'senses') {
       const words: [string, string] = r.kind === 'flag' ? ['Off', 'On'] : ['Standard', 'Relaxed'];

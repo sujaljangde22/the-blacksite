@@ -174,7 +174,11 @@ export class World {
     const from = this.over === 'timeUp' && this.save.escapeStart ? this.save.escapeStart : this.save.checkpoint;
     this.state = clone(from);
     this.state.stats = stats;
-    if (from === this.save.escapeStart) this.save.checkpoint = clone(from);
+    if (from === this.save.escapeStart) {
+      // The senses setting may have changed since the escape began.
+      this.state.escape!.remaining = ESCAPE.time + (this.opts.relaxed ? ESCAPE.relaxedExtra : 0);
+      this.save.checkpoint = clone(this.state);
+    }
     // The time and the catches count even if the player leaves now.
     this.save.checkpoint.stats = { ...stats };
     this.opts.onSave?.(this.save);

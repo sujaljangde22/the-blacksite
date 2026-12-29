@@ -5,7 +5,7 @@ import type { ItemId, RoomId } from '../core/types';
 import { ITEMS } from '../content/items';
 import { CODES, LOGS, type LogEntry } from '../content/logs';
 import { boltIcon, itemIcon } from '../ui/icons';
-import { barcode, clamp, ease, FONT, keycap, Overlay, registration, screw, type Press } from '../ui/kit';
+import { barcode, clamp, ease, FONT, keycap, Overlay, readPress, registration, screw, type Press } from '../ui/kit';
 import { grain, wrap } from '../ui/paint';
 
 const TABS = ['Items', 'Logs', 'Map'] as const;
@@ -59,7 +59,7 @@ export class Wrist extends Overlay {
   private setLog(i: number): void { if (i === this.log || !this.logs[i]) return; this.log = i; this.page = 0; this.turnedAt = this.t; this.sfx('uiMove'); this.mark(); }
 
   protected raw(e: KeyboardEvent): boolean {
-    const m = /^(?:Digit|Numpad)([123])$/.exec(e.code);
+    const m = readPress(e.code, this.app.settings) === 'other' ? /^(?:Digit|Numpad)([123])$/.exec(e.code) : null;
     if (m) this.setTab(Number(m[1]) - 1);
     return !!m;
   }

@@ -91,8 +91,16 @@ export abstract class Screen extends Phaser.Scene {
   /** Marks an area as clickable for this frame. Later areas sit on top of earlier ones. */
   hot(id: string, x: number, y: number, w: number, h: number, o: Pick<Hot, 'click' | 'enter' | 'drag'>): void { this.hots.push({ id, x, y, w, h, ...o }); }
 
+  /** False once the screen has been told to close but is still on show for the rest of the frame. */
+  protected get showing(): boolean { return true; }
+  /** True while a screen wants Ctrl, Cmd and Alt as well, to say why they cannot be used. */
+  protected get everyKey(): boolean { return false; }
+
   /** Called by the window listener above, for the topmost screen. */
   keydown(e: KeyboardEvent): void {
+    if (!this.showing) return;
+    // Browser shortcuts are not for the game: Cmd+1 must not type a 1.
+    if (!this.everyKey && (e.ctrlKey || e.metaKey || e.altKey || /^(Control|Meta|OS|Alt)/.test(e.code))) return;
     if (!e.ctrlKey && !e.metaKey && (e.code === 'Tab' || e.code === 'Space' || e.code === 'Backspace' || e.code.startsWith('Arrow') || e.key === "'" || e.key === '/')) e.preventDefault();
     if (this.raw(e)) return;
     const k = readPress(e.code, this.app.settings);
@@ -115,6 +123,7 @@ export abstract class Screen extends Phaser.Scene {
     }
   }
   private pressed(ptr: Phaser.Input.Pointer): void {
+    if (!this.showing) return;
     this.moved(ptr);
     const h = this.hotAt(this.mouse.x, this.mouse.y);
     if (!h) { this.clickAway(); return; }
@@ -139,8 +148,13 @@ export abstract class Screen extends Phaser.Scene {
 export abstract class Overlay extends Screen {
   private leaving = false;
   create(data: unknown): void { this.leaving = false; super.create(data); }
+  /** The game may have put another screen in this one's place since the last frame, and that one must not be closed from here. */
+  protected get showing(): boolean {
+    const now = (this.ui as UiGame & { overlay?: string | null }).overlay;
+    return !this.leaving && (now === undefined || now === this.scene.key);
+  }
   protected close(sound: SfxId | null = 'uiClose'): void {
-    if (this.leaving) return;
+    if (!this.showing) return;
     this.leaving = true;
     if (sound) this.sfx(sound);
     this.ui.closeOverlay();

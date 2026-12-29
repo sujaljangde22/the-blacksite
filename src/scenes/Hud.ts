@@ -61,6 +61,8 @@ export class Hud extends Phaser.Scene {
     const dt = Math.min(delta, 100) / 1000;
     const v = this.ui.hud();
     this.t += dt;
+    // Pause and the wrist device darken the picture. Cut-off words showing through that would only be noise.
+    this.p.image.setVisible(!['pause', 'wrist'].some((k) => this.scene.isActive(k) || this.scene.isPaused(k)));
     if (v.objective !== this.objective) { this.objective = v.objective; this.objectiveAge = 0; }
     this.objectiveAge += dt;
     // An open machine has its key hints down there, so only the newest message shows, on the bottom line, and the rest wait.
@@ -79,8 +81,8 @@ export class Hud extends Phaser.Scene {
     // Repaint only when something on it would look different.
     const alert = v.mood !== 'patrol' || v.alarm || v.awareness > 0.02;
     const state = [
-      v.lit, v.hidden, v.move, Math.round((this.carried / 16) * 4), v.bolts, this.boltFlash > 0, v.items.join(), v.wedgePlaced,
-      this.objectiveAge < 1.5 || (this.objectiveAge > OBJECTIVE_FOR && this.objectiveAge < OBJECTIVE_FOR + 1.2) ? this.t : this.objective,
+      this.machine, v.lit, v.hidden, v.move, Math.round((this.carried / 16) * 4), v.bolts, this.boltFlash > 0, v.items.join(), v.wedgePlaced,
+      this.objectiveAge < Math.max(1.5, this.objective.length / 42 + 0.1) || (this.objectiveAge > OBJECTIVE_FOR && this.objectiveAge < OBJECTIVE_FOR + 1.2) ? this.t : this.objective,
       v.prompt ? `${v.prompt.text}${Math.round(v.prompt.x)}:${Math.round(v.prompt.y)}${v.prompt.ok}${this.promptAge < 0.3 ? this.t : ''}` : '',
       alert ? this.t : '', this.toasts.length ? this.t : '',
       v.timer === null ? '' : Math.floor(v.timer * 10), v.lift === null ? '' : Math.floor(v.lift * 4),
@@ -94,7 +96,7 @@ export class Hud extends Phaser.Scene {
     this.instrument(v);
     this.carry(v);
     this.drawToasts();
-    if (v.timer !== null) this.timer(v.timer, v.lift); else if (v.lift !== null) this.lift(v.lift, 10);
+    if (v.timer !== null) this.timer(v.timer, v.lift); else if (v.lift !== null) this.lift(v.lift, this.machine ? 38 : 10);
     if (v.prompt) this.drawPrompt(v.prompt);
     p.commit();
   }
@@ -210,27 +212,28 @@ export class Hud extends Phaser.Scene {
     }
   }
 
+  /** The clock and the lift marks move left of an open machine, which would cover half of them. */
   private timer(sec: number, lift: number | null): void {
-    const p = this.p, late = sec <= 20;
+    const p = this.p, mid = this.machine ? 206 : 240, late = sec <= 20;
     const s = Math.max(0, sec), m = Math.floor(s / 60), r = Math.floor(s) % 60, tenth = Math.floor(s * 10) % 10;
     const blink = late && !this.app.settings.reducedFlash && s % 1 > 0.86;
     const c: ColorName = late ? (blink ? 'red3' : 'red2') : 'bone';
     const main = `${m}:${String(r).padStart(2, '0')}`;
     const w = textWidth(main, FONT.big), w2 = textWidth('0', FONT.head) + 5;
-    const x = 240 - Math.floor((w + w2) / 2);
-    p.stamp(this.shade.clock, 154, 0);
+    const x = mid - Math.floor((w + w2) / 2);
+    p.stamp(this.shade.clock, mid - 86, 0);
     p.text(x, 9, main, c, { font: FONT.big, edge: 'ink' });
     p.text(x + w + 2, 9 + 24 - 15, `.${tenth}`, late ? 'red2' : 'mist', { font: FONT.head, edge: 'ink' });
-    if (lift === null) p.text(240, 38, 'until the lift seals', late ? 'red3' : 'mist', { align: 'center', edge: 'ink' });
+    if (lift === null) p.text(mid, 38, 'until the lift seals', late ? 'red3' : 'mist', { align: 'center', edge: 'ink' });
     else this.lift(lift, 38);
   }
   /** One mark for each second until the doors open. */
   private lift(sec: number, y: number): void {
-    const p = this.p, total = 20, x = 240 - total * 3;
+    const p = this.p, mid = this.machine ? 184 : 240, total = 20, x = mid - total * 3;
     const done = clamp(1 - sec / total) * total;
     p.rect(x - 2, y - 2, total * 6 + 3, 9, 'ink');
     for (let i = 0; i < total; i++) p.rect(x + i * 6, y, 5, 5, i < Math.floor(done) ? 'frost' : i < done && this.t % 0.6 < 0.3 ? 'mist' : 'navy');
-    p.text(240, y + 10, sec <= 0 ? 'The lift is here' : 'Lift arriving. Stay out of sight', sec <= 0 ? 'white' : 'mist', { align: 'center', edge: 'ink' });
+    p.text(mid, y + 10, sec <= 0 ? 'The lift is here' : 'Lift arriving', sec <= 0 ? 'white' : 'mist', { align: 'center', edge: 'ink' });
   }
 
   private drawPrompt(q: NonNullable<HudView['prompt']>): void {

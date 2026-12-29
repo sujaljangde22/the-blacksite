@@ -3,7 +3,7 @@ import type { SceneData } from '../contracts';
 import { clamp, easeInOut, Overlay } from '../ui/kit';
 import { textWidth } from '../ui/paint';
 
-const LINES = ['The power went off nineteen days ago.', 'Everyone who could leave has left.'];
+const LINES = ['The reactor went down nineteen days ago.', 'Everyone who could leave has left.'];
 /** When each line arrives, when they go, and when the lamp starts to catch. */
 const AT = { lines: [0.7, 2.9], gone: 5.3, lamp: 5.9, steady: 6.75, clear: 8 };
 /** The lamp catches three times before it holds: on, off, on, off, on. */

@@ -44,7 +44,9 @@ export class Keypad extends Overlay {
     this.at = y * 3 + x; this.sfx('uiMove');
   }
   private hit(k: string): void {
-    if (this.result) return;
+    if (this.result?.ok) return;
+    // Typing over a refused code starts the next one, so no digit is lost.
+    if (this.result) { this.result = null; this.typed = ''; }
     this.down[k] = 0.11;
     this.sfx('key', { rate: k === 'C' || k === '<' ? 0.8 : 1 });
     if (k === 'C') { this.typed = ''; return; }

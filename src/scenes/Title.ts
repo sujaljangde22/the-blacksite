@@ -176,7 +176,7 @@ export class Title extends Screen {
     let y = this.top;
     if (this.asking) {
       const s = this.app.save();
-      p.lines(X, 122, wrap(`This replaces your save in ${s ? ROOM_NAMES[s.room] : 'the facility'}.`, 140), 'bone', 11);
+      p.lines(X, 122, wrap(s ? `This replaces your save: ${ROOM_NAMES[s.room]}, ${clock(s.time)} played.` : 'This replaces your save.', 140), 'bone', 11);
       y = this.top + 6;
     }
     this.menu.draw(this, p, X, y, 150, dt, shown);

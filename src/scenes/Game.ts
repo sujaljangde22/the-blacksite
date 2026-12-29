@@ -73,6 +73,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.app.audio.music(this.state.escape ? 'escape' : 'game');
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('blur', this.onAway);
+    document.addEventListener('fullscreenchange', this.onFullscreen);
     window.addEventListener('focus', this.onBack);
     this.away = false;
     if (this.mode === 'continue') { this.showHud(); void this.openCurtain(); return; }
@@ -83,6 +84,7 @@ export class Game extends Phaser.Scene implements UiGame {
   private tearDown(): void {
     document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('blur', this.onAway);
+    document.removeEventListener('fullscreenchange', this.onFullscreen);
     window.removeEventListener('focus', this.onBack);
     this.dropViews();
     this.app.audio.drones([]); this.app.audio.alarm(false); this.app.audio.hum(0); this.app.audio.mood('calm'); this.app.audio.paused(false);
@@ -94,6 +96,8 @@ export class Game extends Phaser.Scene implements UiGame {
     this.away = this.busy;
     if (!this.busy && !(this.overlay && FREEZES.has(this.overlay))) this.pauseGame();
   };
+  /** Browsers keep Esc for themselves in fullscreen, so leaving it that way pauses too. */
+  private onFullscreen = (): void => { if (!document.fullscreenElement) this.onAway(); };
   private onBack = (): void => { this.away = false; };
 
   private dropViews(): void {
