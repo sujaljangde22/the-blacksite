@@ -6,7 +6,7 @@ export const LOGS: LogEntry[] = [
   { id: 'log01', title: 'Ward notes, night', from: 'O. Renn, ward nurse', body: [
     'Lights over bed eleven are flickering again. Slow, about one every four seconds. Maintenance swapped the tubes twice and the fitting once.',
     'Moved Eleven to bed six at midnight so they could sleep. By ten past, bed six was doing it.',
-    'I am putting in another ticket.' ] },
+    'I am putting in another ticket. While they are here: the Storage door is on our circuit. When the ward is off I cannot get linen.' ] },
   { id: 'log02', title: 'Trial 40, summary', from: 'Dr. I. Sorn', body: [
     'With power to the wing, Eleven answers questions, eats, sleeps and dreams. With power cut, Eleven lies perfectly still and says it is "quiet now".',
     'Asked what was quiet. Eleven said: "The other one."',
@@ -14,8 +14,8 @@ export const LOGS: LogEntry[] = [
   { id: 'log03', title: 'Stores: read this one', from: 'Quartermaster', body: [
     'Whoever keeps propping the Cold Store door: stop. The coolant line feeds the reactor and it does not care about your lunch.',
     'Security changed the stair code because of you. It is 4417 now. Do not write it on the wall again.',
-    'Also, the crane has started running at night with nobody at the switch. Pull the feed when you leave.' ] },
-  { id: 'log04', title: 'Ticket 2291', from: 'T. Vey, electrical', body: [
+    'Also, the crane has started running at night with nobody at the switch. Leave the Loading Bay and the Cold Store both dark when you go. That drops the lock on the night office too, so take your things with you.' ] },
+  { id: 'log04', title: 'Ticket 318', from: 'T. Vey, electrical', body: [
     'Fault: lights pulsing, whole bay. Cause: not found. Supply is clean. Breakers are clean. I put a meter on it and the pulse is not coming down the line from the reactor.',
     'It is going up the line, toward it.',
     'Closed as "no fault". I did not know what else to put.' ] },
@@ -36,11 +36,11 @@ export const LOGS: LogEntry[] = [
     'In the dark, the person who said "quiet now" was the patient.',
     'It wants the reactor. It will send someone who does not know they were sent.' ] },
   { id: 'log09', title: 'For Eleven', from: 'O. Renn, ward nurse', body: [
-    'If you are reading this you found the one room that only opens when everything is off. I hoped you would. You always liked the dark.',
+    'This room only opens with the power off. I knew you would find it. You like the dark.',
     'Your name is Mara Teale. You are not a number, and you are not what is in the wires. When it is dark and you feel like yourself, that is because you are.',
-    'I left a fuse, in case you need light to get out. Use as little as you can.' ] },
+    'I stayed after the others went up. Somebody had to feed you. Today they are making me leave. I left a fuse, in case you need light to get out. Use as little as you can.' ] },
   { id: 'log10', title: 'Lift notice', from: 'Site director', body: [
     'The lift runs from the reactor and nothing else. With the reactor down, nobody rides it. That is the point.',
-    'All staff leave by the maintenance ladder behind the shaft. It is ninety metres. It needs no power and it never has.',
-    'Last one out, turn off the light.' ] },
+    'If anyone brings it back, the red cover on the lobby panel shuts it down for good. It unlocks once the lift is here, for anyone carrying enough of our logs to know why.',
+    'All staff leave by the maintenance ladder behind the shaft. It is ninety metres and it needs no power. Last one out, turn off the light.' ] },
 ];

@@ -1,5 +1,5 @@
 // Finds a way across a patrolled room that no drone or camera ever sees, or shows that there is none.
-import { CAMERA, ORDERLY, PORTER, SENSE } from '../src/core/config';
+import { CAMERA, NOISE, ORDERLY, PORTER, SENSE } from '../src/core/config';
 import { angleDiff, canSee } from '../src/core/sight';
 import { TILE } from '../src/core/types';
 import { NO_INPUT, type World } from '../src/core/world';
@@ -21,6 +21,7 @@ export function cross(real: World, from: [number, number], to: [number, number][
   const prev: Int32Array[] = [], held = new Map<number, number>();
   let here = new Set([from[1] * g.w + from[0]]);
   const moving = w.room.lights.some((l) => l.rotor), cache = new Map<number, boolean>();
+  const glass = new Set(w.room.objects.flatMap((o) => (o.kind === 'debris' ? Array.from({ length: o.w * o.h }, (_, k) => (o.y + Math.floor(k / o.w)) * g.w + o.x + (k % o.w)) : [])));
   let lit = '';
   for (let t = 1; t <= layers; t++) {
     for (let k = 0; k < Math.round(DT * 60); k++) w.step(NO_INPUT, 1 / 60);
@@ -37,7 +38,7 @@ export function cross(real: World, from: [number, number], to: [number, number][
       for (const e of eyes) {
         const d = Math.hypot(px - e.x, py - e.y);
         // Close enough to hear walking.
-        if (d < e.near) return true;
+        if (d < e.near || (e.near && glass.has(i) && d < NOISE.debris + 2 * TILE)) return true;
         if (d > e.lit + margin) continue;
         let isLit = cache.get(i);
         if (isLit === undefined) cache.set(i, (isLit = w.lightAt(px, py) >= SENSE.litAt - 0.04));
