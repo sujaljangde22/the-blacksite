@@ -259,9 +259,9 @@ export class Game extends Phaser.Scene implements UiGame {
       case 'pickup':
         play(e.item === 'card1' || e.item === 'card2' ? 'card' : 'pickup');
         this.toast(e.item === 'bolts' ? 'Bolts x3' : e.text, 'item');
-        if (e.item === 'bolts') this.hint('throw', `Hold ${this.key('throw')} to aim, let go to throw. Drones go to the noise`);
+        if (e.item === 'bolts') this.hint('throw', `Hold ${this.key('throw')}, steer with the move keys, let go. Drones go to the noise`);
         if (e.item === 'wedge') this.hint('wedge', 'The wedge holds a powered door open');
-        if (e.item === 'fuse') this.toast('One more feed, once the grid is linked', 'info');
+        if (e.item === 'fuse') this.toast('Keeps one more zone lit, once Security links the grid', 'info');
         break;
       case 'hide': play(e.entered ? 'hideIn' : 'hideOut'); if (e.entered) this.hint('hide', 'Safe, unless one saw you get in'); break;
       case 'wedge': play('hideIn'); this.toast('Door wedged', 'info'); break;

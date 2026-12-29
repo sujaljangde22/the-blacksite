@@ -650,7 +650,7 @@ export class World {
       }, 0.15);
       case 'terminal':
         if (this.terminal(o.id).solved) return null;
-        return this.zoneOn(o.zone) ? this.yes('Use terminal', () => this.emit({ type: 'open', overlay: 'terminal', id: o.id }), 0.15) : this.no(o, `No power: ${zoneName(o.zone)}`);
+        return this.zoneOn(o.zone) ? this.yes('Use terminal', () => this.emit({ type: 'open', overlay: 'terminal', id: o.id }), 0.15) : this.no(o, this.unlit(o.zone));
       case 'switch': return this.describeSwitch(o);
       case 'machine':
         if (this.running.has(o.id)) return null;
@@ -658,7 +658,7 @@ export class World {
           this.running.set(o.id, 6.99);
           this.emit({ type: 'machine', id: o.id, on: true });
           this.noise((o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE, NOISE.machine, 'machine');
-        }) : this.no(o, `No power: ${zoneName(o.zone)}`);
+        }) : this.no(o, this.unlit(o.zone));
       case 'pickup': {
         if (s.taken.includes(o.id)) return null;
         const name = ITEMS[o.item].name;
@@ -725,17 +725,19 @@ export class World {
       }, 0.3);
     }
     switch (doorOpens(o, s, this.sideOf(o))) {
-      case 'unpowered': return this.no(o, `No power: ${zoneName(o.zone)}`);
+      case 'unpowered': return this.no(o, this.unlit(o.zone));
       case 'card': return this.no(o, `Needs ${ITEMS[o.card!].name}`);
       case 'code': return this.yes('Enter code', () => this.emit({ type: 'open', overlay: 'keypad', id: o.id }), 0.1);
       default: return this.yes('Open', () => this.openDoor(d), 0.12);
     }
   }
+  /** No panel feeds the Lift Lobby until the reactor runs, so naming the zone would send the player looking for it. */
+  private unlit(z: ZoneId | null): string { return z === 'lobby' && !this.has('restarted') ? 'No power until the reactor runs' : `No power: ${zoneName(z!)}`; }
   private describeSwitch(o: SwitchObj): Omit<Focus, 'obj'> | null {
     const s = this.state, at = { x: (o.x + 0.5) * TILE, y: (o.y + 0.5) * TILE };
     const loud = (r: number, source: 'valve' | 'crane', times: number) => { for (let i = 0; i < times; i++) this.pulses.push({ ...at, r, source, at: this.time + i * 1.1 }); };
     const fire = (flag: Flag) => { this.emit({ type: 'switch', id: o.id, action: o.action }); this.setFlag(flag); };
-    if (!this.zoneOn(o.zone)) return o.action === 'reactor' && this.has('restarted') ? null : this.no(o, `No power: ${zoneName(o.zone!)}`);
+    if (!this.zoneOn(o.zone)) return o.action === 'reactor' && this.has('restarted') ? null : this.no(o, o.action === 'crane' ? `The crane has no power: ${zoneName(o.zone!)}` : this.unlit(o.zone));
     switch (o.action) {
       case 'crane': return this.has('crane') ? null : this.yes('Run the crane', () => { fire('crane'); loud(NOISE.crane, 'crane', 5); }, 0.35);
       case 'valve1': case 'valve2': case 'valve3': {
@@ -792,6 +794,8 @@ export class World {
   }
   /** The doors out of this room that a zone runs, e.g. "Storage door". */
   private runs(z: ZoneId): string {
+    // Until the container is out of the way, the crane is what matters most.
+    if (!this.has('crane') && this.room.objects.some((o) => o.kind === 'switch' && o.action === 'crane' && o.zone === z)) return 'crane';
     const exits = this.room.objects.filter((o) => o.kind === 'exit');
     return this.room.objects.flatMap((o) => {
       if (o.kind !== 'door' || !o.crossRoom || o.zone !== z) return [];

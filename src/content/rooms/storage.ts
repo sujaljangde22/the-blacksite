@@ -179,12 +179,12 @@ export const storage: RoomDef = {
     { x: 53, y: 23, r: 5, zone: 'bay', tint: 'cold' },
     { x: 54, y: 28, r: 5, zone: 'bay', tint: 'cold' },
     { x: 18, y: 31, r: 4, zone: 'bay', tint: 'cold', power: 0.8 },
-    // Cold Store
+    // Cold Store. Never teal: that is the colour of a drone's beam, and in the fog the two would run together.
     { x: 24, y: 7, r: 4, zone: 'cold', tint: 'warm', power: 0.8 },
-    { x: 26, y: 11, r: 5, zone: 'cold', tint: 'teal' },
+    { x: 26, y: 11, r: 5, zone: 'cold', tint: 'cold' },
     { x: 32, y: 13, r: 5, zone: 'cold', tint: 'cold' },
     { x: 40, y: 7, r: 5, zone: 'cold', tint: 'white' },
-    { x: 41, y: 11, r: 4, zone: 'cold', tint: 'teal' },
+    { x: 41, y: 11, r: 4, zone: 'cold', tint: 'cold' },
     // Night office
     { x: 12, y: 9, r: 7, zone: null, tint: 'warm', power: 0.8 },
   ],

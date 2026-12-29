@@ -89,7 +89,7 @@ export class RoomView implements RoomViewApi {
   /** Anything tall that the player walks behind turns thin, so they never lose sight of themselves. */
   reveal(p: { x: number; y: number } | null, dt: number): void {
     this.tall ??= this.parts.filter((o): o is Phaser.GameObjects.Image => o.type === 'Image' && 'frame' in o)
-      .filter((o) => ((o.depth > DEPTH.stand && o.depth < DEPTH.wallTop) || o.depth === DEPTH.over) && o.displayHeight > 18);
+      .filter((o) => ((o.depth > DEPTH.stand && o.depth < DEPTH.wallTop) ) && o.displayHeight > 18 || o.depth === DEPTH.over);
     for (const o of this.tall) {
       const covers = p !== null && o.depth > DEPTH.stand + p.y && o.x < p.x + 5 && o.x + o.displayWidth > p.x - 5 && o.y < p.y - 5 && o.y + o.displayHeight > p.y - 16;
       const want = covers ? 0.4 : 1;

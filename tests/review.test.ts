@@ -149,3 +149,15 @@ describe('progress keeps itself', () => {
     expect(w.panel(ROOMS.security.objects.find((o) => o.kind === 'panel')!.id).zones.find((z) => z.id === 'check')!.runs).toBe('');
   });
 });
+
+describe('dead machines explain themselves', () => {
+  it('the crane and the lift lobby door say what they wait for', () => {
+    const crane = { kind: 'switch' as const, id: 'crane', x: 15, y: 6, action: 'crane' as const, zone: 'test' as const };
+    const w = makeWorld({ objects: [crane] }, { zones: { ...both, test: false } });
+    put(w, 14, 6); w.player.dir = 'e'; w.drain();
+    expect(use(w).find((e) => e.type === 'denied')).toMatchObject({ text: 'The crane has no power: Test Wing' });
+    const l = makeWorld({ objects: [{ ...door, zone: 'lobby' as const }] }, { zones: both });
+    put(l, 14, 5); l.player.dir = 'e'; l.drain();
+    expect(use(l).find((e) => e.type === 'denied')).toMatchObject({ text: 'No power until the reactor runs' });
+  });
+});

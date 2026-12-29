@@ -29,8 +29,8 @@ export class Hud extends Phaser.Scene {
   private bolts = 0;
   private boltFlash = 0;
   private drawn = '';
-  /** Soft shade behind the readout and the clock, so both read on pale floor and on black. */
-  private shade!: { readout: HTMLCanvasElement; clock: HTMLCanvasElement };
+  /** Soft shade behind the readout, the clock and what is carried, so all of them read on pale floor and on black. */
+  private shade!: { readout: HTMLCanvasElement; clock: HTMLCanvasElement; carry: HTMLCanvasElement };
   private t = 0;
 
   constructor() { super('hud'); }
@@ -43,9 +43,10 @@ export class Hud extends Phaser.Scene {
     this.toasts = []; this.objective = ''; this.objectiveAge = 0; this.prompt = null; this.promptAge = 0; this.carried = 0;
     this.bolts = -1; this.boltFlash = 0; this.drawn = ''; this.t = 0;
     // Dithered dark that thins out in every direction, so it has no edge to read as a box.
-    const p = this.p, soft = (w: number, h: number, level: (x: number, y: number) => number) => p.bake(w, h, () => { for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) p.dither(x, y, 2, 2, 'ink', clamp(level(x, y)) * 12); });
+    const p = this.p, soft = (w: number, h: number, level: (x: number, y: number) => number, most = 12) => p.bake(w, h, () => { for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) p.dither(x, y, 2, 2, 'ink', clamp(level(x, y)) * most); });
     this.shade = {
-      readout: soft(112, 52, (x, y) => 1.9 - Math.hypot(Math.max(0, x - 40) / 40, Math.max(0, 34 - y) / 18) * 1.25),
+      readout: soft(112, 52, (x, y) => 1.9 - Math.hypot(Math.max(0, x - 40) / 40, Math.max(0, 34 - y) / 18) * 1.25, 16),
+      carry: soft(118, 34, (x, y) => 1.9 - Math.hypot(Math.max(0, 52 - x) / 30, Math.max(0, 18 - y) / 12) * 1.25, 15),
       clock: soft(172, 64, (x, y) => 1.35 - Math.hypot((x - 86) / 78, y / 58) * 1.35),
     };
   }
@@ -183,8 +184,11 @@ export class Hud extends Phaser.Scene {
 
   private carry(v: HudView): void {
     const p = this.p, y = 253;
+    if (!v.bolts && !v.items.length) return;
+    p.stamp(this.shade.carry, 362, 236);
     let x = 470;
-    for (let i = 2; i >= 0; i--) { x -= 8; const held = i < v.bolts; boltIcon(p, x, y - (this.boltFlash > 0.2 && held ? 1 : 0), held); }
+    // Empty places only show how many more fit, so they need a bolt beside them to make sense.
+    if (v.bolts) for (let i = 2; i >= 0; i--) { x -= 8; const held = i < v.bolts; boltIcon(p, x, y - (this.boltFlash > 0.2 && held ? 1 : 0), held); }
     x -= 6;
     const order = (['fuse', 'wedge', 'card2', 'card1'] as const).filter((i) => v.items.includes(i) && !(i === 'wedge' && v.wedgePlaced));
     for (const id of order) { x -= 15; itemIcon(p, id, x, y); }
