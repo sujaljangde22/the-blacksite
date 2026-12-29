@@ -26,6 +26,8 @@ export class Engine {
     this.drones = new Drones(this.mix);
     this.music = new Music(this.mix);
   }
+  /** The scene has started over: nothing from the last attempt may ring on into this one. */
+  hush(t: number): void { this.sfx.hush(t); this.music.reset(t); }
   /** Write music up to `until` and let go of everything finished. */
   tick(now: number, until: number): void {
     this.music.pump(now, until);
@@ -63,6 +65,8 @@ export class Audio implements AudioApi {
         this.openedAt = performance.now();
         setInterval(() => this.tick(), 60);
         document.addEventListener('visibilitychange', () => this.wake());
+        // Some browsers refuse the first try or stop the sound later on (a call, a headset). Any key or click brings it back.
+        for (const kind of ['keydown', 'pointerdown', 'touchend'] as const) window.addEventListener(kind, () => this.wake(), { capture: true, passive: true });
       } catch (err) {
         // No sound device or a blocked context: the game carries on in silence.
         console.warn('Sound is unavailable.', err);
@@ -98,8 +102,12 @@ export class Audio implements AudioApi {
     this.engine.sfx.play(id, this.now(), o);
   }
   music(track: TrackId): void {
+    // Asking for the track that is already playing is how a checkpoint restart sounds from here.
+    const over = track === 'title' || track === 'none' || track === this.want.track;
     this.want.track = track;
+    if (over) this.want.mood = 'calm';
     if (!this.engine) return;
+    if (over) this.engine.hush(this.now());
     this.engine.music.play(track, this.now());
     this.tick();
   }

@@ -13,6 +13,11 @@ const TRACKS: TrackId[] = ['title', 'game', 'escape', 'surface', 'blackout', 'no
 // ------------------------------------------------------------ measuring
 
 const RATE = 48000;
+/**
+ * When a measured sound starts, in seconds. The browser's compressor fades itself in over the first tenth of a
+ * second of a context's life; anything shorter that starts at 0 reads up to 10 dB too quiet.
+ */
+const WARM = 0.5;
 type Setup = (e: Engine) => void;
 
 async function render(secs: number, setup: Setup): Promise<AudioBuffer> {
@@ -86,9 +91,10 @@ function spectrum(d: Float32Array, at: number, size: number): Float64Array {
   return out;
 }
 
-interface Report { peak: number; rms: number; loud: number; small: number; dur: number; centroid: number; attack: number; bad: number; click: number }
+interface Report { peak: number; rms: number; loud: number; small: number; /** Largest channel average: should be nothing. */ dc: number; dur: number; centroid: number; attack: number; bad: number; click: number }
 function measure(b: AudioBuffer): Report {
   const ch = [b.getChannelData(0), b.getChannelData(1)];
+  const dc = Math.max(...ch.map((c) => Math.abs(c.reduce((s, v) => s + v, 0) / c.length)));
   let peak = 0, bad = 0, click = 0;
   for (const c of ch) for (let i = 0; i < c.length; i++) {
     const v = c[i]!;
@@ -102,7 +108,7 @@ function measure(b: AudioBuffer): Report {
   let num = 0, den = 0;
   for (let at = 0; at + 4096 < b.length; at += 2048) spectrum(ch[0]!, at, 4096).forEach((p, i) => { num += p * i; den += p; });
   return {
-    peak: Math.round(peak * 1000) / 1000, rms: dB(Math.sqrt(sum / Math.max(1, n))), loud: loudest(ch, 0.1), small: loudest(ch.map(small), 0.1),
+    peak: Math.round(peak * 1000) / 1000, rms: dB(Math.sqrt(sum / Math.max(1, n))), loud: loudest(ch, 0.1), small: loudest(ch.map(small), 0.1), dc: dB(dc),
     dur: first < 0 ? 0 : Math.round((last - first + 1)) / 100, centroid: den ? Math.round(((num / den) * RATE) / 4096) : 0,
     attack: first < 0 ? 0 : (topAt - first) / 100, bad, click: Math.round(click * 1000) / 1000,
   };
@@ -137,7 +143,7 @@ const loudVolumes = { master: 1, music: 1, effects: 1 };
 /** Everything that can be heard, by name: seconds to render, and how to start it. */
 function catalogue(): Record<string, [number, Setup]> {
   const all: Record<string, [number, Setup]> = {};
-  for (const id of IDS) all[id] = [['reactorStart', 'crane', 'ending', 'liftCall', 'liftHere', 'blackout'].includes(id) ? 11 : 6, (e) => e.sfx.play(id, 0.02)];
+  for (const id of IDS) all[id] = [['reactorStart', 'crane', 'ending', 'liftCall', 'liftHere', 'blackout'].includes(id) ? 11 : 6, (e) => e.sfx.play(id, WARM)];
   for (const type of ['orderly', 'porter'] as const) for (const m of MOODS) all[`${type}:${m}`] = [8, (e) => fly(e, 0, 8, () => [drone(type, m)])];
   all['orderly:far'] = [8, (e) => fly(e, 0, 8, () => [drone('orderly', 'patrol', 0.3)])];
   all['porter:far'] = [8, (e) => fly(e, 0, 8, () => [drone('porter', 'patrol', 0.3)])];
@@ -254,7 +260,43 @@ const busy = (e: Engine, t: number): void => {
   e.music.setMood(mood === 'chase' ? 'chase' : mood === 'patrol' ? 'calm' : 'suspicion', t);
   e.drones.update([0, 1, 2].filter((i) => Math.floor(t / 13) % 3 !== i).map((i) => ({ ...drone(i ? 'porter' : 'orderly', mood, 0.6), id: `d${i}` })), t);
 };
-Object.assign(window, { renderAll, curve, draw, soak });
+
+/**
+ * Can the warnings be heard? Each one, at the distance it usually comes from, against what is usually playing.
+ * `over` is its loudest tenth of a second against the rest of the mix at that moment, in decibels, ducking left out,
+ * so the real margin is a little better. `band` is the same for the best single octave: above about 5 it stands out.
+ */
+async function warnings(): Promise<Record<string, Record<string, { over: number; band: number }>>> {
+  const run = (e: Engine, t: number): void => { if (Math.round(t * 1000 / 53) % 5 === 0) e.sfx.play('stepRun', t); };
+  const scenes: Record<string, [TrackId, (e: Engine, t: number) => void]> = {
+    sneaking: ['game', (e, t) => { e.hum.set(1, t); e.drones.update([drone('orderly', 'patrol', 0.5)], t); }],
+    chased: ['game', (e, t) => {
+      e.hum.set(1, t); e.alarm.set(true, t); e.music.setMood('chase', t); run(e, t);
+      e.drones.update([{ ...drone('orderly', 'chase', 0.8, 1, 0.3), id: 'a' }, { ...drone('orderly', 'chase', 0.6, 1, -0.5), id: 'b' }], t);
+    }],
+    escaping: ['escape', (e, t) => { e.hum.set(1, t); run(e, t); e.drones.update([drone('orderly', 'patrol', 0.5)], t); }],
+  };
+  const calls = { moodSuspicious: 0.67, moodSearch: 0.67, moodChase: 1, camera: 0.7, caught: 1 } satisfies Partial<Record<SfxId, number>>;
+  const at = 6, from = at * RATE, chans = (b: AudioBuffer): Float32Array[] => [0, 1].map((c) => b.getChannelData(c).subarray(from, from + RATE));
+  const octaves = (d: Float32Array, i: number): number[] => {
+    const s = spectrum(d, i, 4096), out = new Array<number>(7).fill(1e-9);
+    s.forEach((p, k) => { const o = Math.floor(Math.log2((k * RATE) / 4096 / 110)); if (o >= 0 && o < 7) out[o]! += p; });
+    return out;
+  };
+  const alone: Record<string, Float32Array[]> = {}, out: Record<string, Record<string, { over: number; band: number }>> = {};
+  for (const [id, gain] of Object.entries(calls)) alone[id] = chans(await render(8, (e) => e.sfx.play(id as SfxId, at, { gain })));
+  for (const [name, [track, act]] of Object.entries(scenes)) {
+    const bed = chans((await perform(track, 8, act)).buffer), rest = windows(bed.map(weigh), 0.1);
+    const row: Record<string, { over: number; band: number }> = out[name] = {};
+    for (const [id, c] of Object.entries(alone)) {
+      const w = windows(c.map(weigh), 0.1), top = w.indexOf(Math.max(...w)), a = octaves(c[0]!, top * 4800), b = octaves(bed[0]!, top * 4800);
+      const ten = (r: number): number => Math.round(100 * Math.log10(r)) / 10;
+      row[id] = { over: ten(w[top]! / rest[top]!), band: ten(Math.max(...a.map((v, i) => v / b[i]!))) };
+    }
+  }
+  return out;
+}
+Object.assign(window, { renderAll, curve, draw, soak, warnings });
 
 // ------------------------------------------------------------ listening
 

@@ -1,6 +1,7 @@
 // The mixing desk: groups, two reverbs, ducking, the pause muffle and the master limiter.
 //
-//   effects, drones, hum, alarm -> world -> [duck] -> effects volume -+-> [pause dip and filter] -+-> master -> limiter -> ceiling
+//   effects, drones, hum        -> world -> [duck] -> effects volume -+-> [pause dip and filter] -+-> master -> limiter -> ceiling
+//   warnings, alarm             -> alert -> [duck] -> effects volume -+                           |
 //   music                       -> music -> [duck] -> music volume   -+                           |
 //   interface, "caught"         -> front -----------> effects volume -----------------------------+
 import { Kit, PULSE, db } from './kit';
@@ -9,11 +10,14 @@ import { Kit, PULSE, db } from './kit';
 const REF = { master: 0.8, music: 0.7, effects: 0.9 } as const;
 const fader = (v: number, ref: number): number => (Math.max(0, Math.min(1, v)) / ref) ** 1.7;
 
+type Group = 'world' | 'alert' | 'music';
 export interface Volumes { master: number; music: number; effects: number }
 
 export class Mix {
   readonly kit: Kit;
   readonly world: GainNode;
+  /** What the player must not miss. Apart from the world, so the world can step back while it speaks. */
+  readonly alert: GainNode;
   readonly music: GainNode;
   readonly front: GainNode;
   /** Reverb inputs for the world group. */
@@ -27,8 +31,7 @@ export class Mix {
   pulseStart: number;
 
   private pulseOsc: OscillatorNode;
-  private readonly worldDuck: GainNode;
-  private readonly musicDuck: GainNode;
+  private readonly ducks: Record<Group, { gain: AudioParam; depth: number; until: number }>;
   private readonly worldVol: GainNode;
   private readonly musicVol: GainNode;
   private readonly frontVol: GainNode;
@@ -63,10 +66,12 @@ export class Mix {
     this.worldVol = k.gain(1, this.worldDip);
     this.musicVol = k.gain(1, this.musicDip);
     this.frontVol = k.gain(1, this.master);
-    this.worldDuck = k.gain(1, this.worldVol);
-    this.musicDuck = k.gain(1, this.musicVol);
-    this.world = k.gain(1, this.worldDuck);
-    this.music = k.gain(1, this.musicDuck);
+    const world = k.gain(1, this.worldVol), alert = k.gain(1, this.worldVol), music = k.gain(1, this.musicVol);
+    const duck = (g: GainNode) => ({ gain: g.gain, depth: 1, until: 0 });
+    this.ducks = { world: duck(world), alert: duck(alert), music: duck(music) };
+    this.world = k.gain(1, world);
+    this.alert = k.gain(1, alert);
+    this.music = k.gain(1, music);
     this.front = k.gain(1, this.frontVol);
     this.room = k.gain(1, k.reverb(k.room, this.world));
     this.hall = k.gain(1, k.reverb(k.hall, this.world));
@@ -104,9 +109,12 @@ export class Mix {
     ease(this.worldDip.gain, on ? db(-15) : 1, t, 0.12);
     ease(this.musicDip.gain, on ? db(-6) : 1, t, 0.12);
   }
-  /** Pull a group down for a moment so something important is heard. */
-  duck(group: 'world' | 'music', depth: number, t: number, hold: number, release: number, attack = 0.012): void {
-    const p = (group === 'world' ? this.worldDuck : this.musicDuck).gain;
+  /** Pull a group down for a moment so something important is heard. A light duck never lifts a deeper one early. */
+  duck(group: Group, depth: number, t: number, hold: number, release: number, attack = 0.012): void {
+    const d = this.ducks[group], p = d.gain;
+    if (t < d.until && depth > d.depth) return;
+    d.depth = depth;
+    d.until = t + hold;
     p.cancelScheduledValues(t);
     p.setTargetAtTime(depth, t, attack);
     p.setTargetAtTime(1, t + hold, release / 3);

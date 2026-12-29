@@ -14,8 +14,8 @@ export interface SfxDef {
   max?: number;
   /** Repeats closer together than this many seconds are dropped. */
   gap?: number;
-  /** 'front' is not muffled by the pause menu and has no reverb. */
-  group?: 'world' | 'front';
+  /** 'front' is not muffled by the pause menu and has no reverb. 'alert' is a warning: the world steps back for it. */
+  group?: 'world' | 'front' | 'alert';
   /** Random loudness change per use, in decibels. */
   loose?: number;
 }
@@ -88,7 +88,7 @@ function click(v: Voice, at: number, f: number, g: number, d = 0.012): void {
 export const SFX: Record<SfxId, SfxDef> = {
   // Bare feet on vinyl: the heel, then the ball of the foot.
   step: {
-    level: -7.5, room: 0.22, max: 3, gap: 0.09, loose: 1.6,
+    level: -11.5, room: 0.22, max: 3, gap: 0.09, loose: 1.2,
     make(v) {
       const p = v.vary(0.16), toe = v.rand(0.03, 0.05);
       v.tone({ f: 150 * p, to: 86 * p, glide: 0.045, a: 0.004, d: 0.065, g: 0.3 });
@@ -98,7 +98,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   stepRun: {
-    level: -2, room: 0.3, hall: 0.05, max: 4, gap: 0.07, loose: 1.6,
+    level: -7.5, room: 0.3, hall: 0.05, max: 4, gap: 0.07, loose: 1.6,
     make(v) {
       const p = v.vary(0.13), slap = v.rand(0.012, 0.022);
       v.tone({ f: 165 * p, to: 68 * p, glide: 0.06, a: 0.002, d: 0.13, g: 0.6 });
@@ -108,7 +108,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   stepGrate: {
-    level: -3, room: 0.2, hall: 0.16, max: 4, gap: 0.08, loose: 1.6,
+    level: -8, room: 0.2, hall: 0.16, max: 4, gap: 0.08, loose: 1.6,
     make(v) {
       const p = v.vary(0.09);
       v.tone({ f: 120 * p, to: 80 * p, glide: 0.05, a: 0.003, d: 0.08, g: 0.3 });
@@ -120,7 +120,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   debris: {
-    level: 5, room: 0.3, hall: 0.07, max: 3, gap: 0.12, loose: 2,
+    level: 2.3, room: 0.3, hall: 0.07, max: 3, gap: 0.12, loose: 2,
     make(v) {
       v.noise({ src: 'pink', type: 'lowpass', f: 1100, to: 400, a: 0.003, d: 0.12, g: 0.4 });
       let t = 0;
@@ -141,7 +141,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   boltLand: {
-    level: -3, room: 0.25, hall: 0.3, max: 4,
+    level: -5.5, room: 0.25, hall: 0.3, max: 4,
     make(v) {
       let t = 0, gap = v.rand(0.12, 0.16), g = 1;
       const f = 1780 * v.vary(0.09);
@@ -236,7 +236,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   feedOff: {
-    level: 1.5, room: 0.22, hall: 0.08, max: 2,
+    level: -1.5, room: 0.22, hall: 0.08, max: 2,
     make(v) {
       relay(v, 0, 0.85, 1.9);
       v.noise({ at: 0.004, src: 'crackle', type: 'highpass', f: 1200, q: 0.5, a: 0.001, h: 0.01, d: 0.05, g: 0.7 });
@@ -244,7 +244,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   zoneUp: {
-    level: -5, room: 0.22, hall: 0.2, max: 2, gap: 0.3,
+    level: -6.5, room: 0.22, hall: 0.2, max: 2, gap: 0.3,
     make(v) {
       relay(v, 0, 1, 2.3);
       thud(v, 0.002, 60, 0.3, 0.85);
@@ -288,7 +288,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
 
   droneWake: {
-    level: -8, room: 0.2, hall: 0.14, max: 3, gap: 0.12,
+    level: -6.5, group: 'alert', room: 0.2, hall: 0.14, max: 3, gap: 0.12,
     make(v) {
       // Three seconds, the same as the machine takes: latch, spin-up, self-test, ready.
       relay(v, 0, 0.6, 1.2);
@@ -314,7 +314,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // Two notes, the second bending up, like someone saying "hm?".
   moodSuspicious: {
-    level: -10, room: 0.14, hall: 0.12, max: 2, gap: 0.12,
+    level: -7, room: 0.14, hall: 0.12, max: 2, gap: 0.12, group: 'alert',
     make(v) {
       v.fm({ f: note(43), to: note(43.4), ratio: 2, index: 0.7, indexTo: 0.25, a: 0.012, h: 0.05, d: 0.09, g: 0.5 });
       v.fm({ at: 0.17, f: note(46), to: note(53), glide: 0.17, ratio: 2, index: 0.5, indexTo: 0.8, a: 0.016, h: 0.1, d: 0.16, g: 0.6 });
@@ -324,7 +324,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // A slow ticking sweep, left and right.
   moodSearch: {
-    level: -4, room: 0.12, hall: 0.2, max: 2, gap: 0.12,
+    level: -4, room: 0.12, hall: 0.2, max: 2, gap: 0.12, group: 'alert',
     make(v) {
       for (let i = 0; i < 5; i++) {
         const side = v.pan(i % 2 ? 0.55 : -0.55), at = i * 0.27, f = i % 2 ? 2050 : 2700;
@@ -337,7 +337,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // Hard, wide and falling.
   moodChase: {
-    level: -9, room: 0.1, hall: 0.2, max: 2, gap: 0.15,
+    level: -9, room: 0.1, hall: 0.2, max: 2, gap: 0.15, group: 'alert',
     make(v) {
       const lp = v.filter('lowpass', 5200, 1.1, { to: 520, glide: 0.5, into: v.drive(4) });
       for (const [n, g] of [[36, 0.4], [37, 0.36], [42, 0.34], [24, 0.4]] as const) {
@@ -359,7 +359,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // The lens snaps to, a shutter falls, and a reed holds on you.
   camera: {
-    level: -6, room: 0.14, hall: 0.14, max: 2, gap: 0.2,
+    level: -4, room: 0.14, hall: 0.14, max: 2, gap: 0.2, group: 'alert',
     make(v) {
       servo(v, 0, 330, 560, 0.12, 0.34);
       click(v, 0.12, 3800, 0.8, 0.012);
@@ -386,7 +386,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
 
   pickup: {
-    level: -6.5, room: 0.12, max: 2,
+    level: -8, room: 0.12, max: 2,
     make(v) {
       v.noise({ src: 'pink', f: 1300, q: 0.7, a: 0.02, d: 0.07, g: 0.3 });
       for (const [at, f, g] of [[0.035, 2100, 1], [0.075, 2650, 0.6], [0.12, 1850, 0.45]] as const) {
@@ -419,7 +419,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   tileTurn: {
-    level: -0.5, max: 3, gap: 0.03, loose: 1, room: 0.06,
+    level: -4, max: 3, gap: 0.03, loose: 1, room: 0.06,
     make(v) {
       const p = v.vary(0.05);
       click(v, 0, 2900 * p, 0.4, 0.008);
@@ -439,7 +439,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   key: {
-    level: 3, max: 3, gap: 0.03, loose: 1,
+    level: -3, max: 3, gap: 0.03, loose: 1,
     make(v) {
       const p = v.vary(0.05);
       click(v, 0, 2100 * p, 0.7, 0.01);
@@ -468,7 +468,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   laserOff: {
-    level: -5, room: 0.2, hall: 0.2, max: 1,
+    level: -7, room: 0.2, hall: 0.2, max: 1,
     make(v) {
       // High voltage letting go.
       const fizz = v.tremolo(100, 0.85, { to: 34, glide: 0.7 });
@@ -537,7 +537,7 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
   hideOut: {
-    level: -4, room: 0.14, max: 1,
+    level: -5.5, room: 0.14, max: 1,
     make(v) {
       click(v, 0, 1700, 0.6, 0.014);
       v.modal({ f: 310, set: PLATE, d: 0.18, g: 0.2 });
@@ -616,7 +616,7 @@ export const SFX: Record<SfxId, SfxDef> = {
   },
   // The building shifts, a long way down. Meant to be felt under the escape music, not to interrupt it.
   rumble: {
-    level: -15.5, room: 0.06, hall: 0.3, max: 2, gap: 0.6, loose: 1.5,
+    level: -18, room: 0.06, hall: 0.3, max: 2, gap: 0.6, loose: 1.5,
     make(v) {
       const p = v.vary(0.1), roll = v.tremolo(6.5 * p, 0.6, { to: 3.4, glide: 1.4 });
       v.noise({ src: 'brown', type: 'lowpass', f: 95 * p, to: 58, q: 0.6, a: 0.32, h: 0.4, d: 1.3, g: 0.75, into: roll });
@@ -703,9 +703,9 @@ export const SFX: Record<SfxId, SfxDef> = {
     },
   },
 
-  uiMove: { level: 4, max: 3, gap: 0.025, loose: 1, group: 'front', make(v) { click(v, 0, 2500 * v.vary(0.05), 0.6, 0.007); } },
+  uiMove: { level: -3.5, max: 3, gap: 0.025, loose: 1, group: 'front', make(v) { click(v, 0, 2500 * v.vary(0.05), 0.6, 0.007); } },
   uiSelect: {
-    level: -1, max: 2, group: 'front',
+    level: -6.5, max: 2, group: 'front',
     make(v) { click(v, 0, 2000, 0.8, 0.012); v.modal({ f: 480, set: BOX, d: 0.035, g: 0.3 }); click(v, 0.06, 2900, 0.35, 0.008); },
   },
   uiBack: {
@@ -736,10 +736,13 @@ export const SFX: Record<SfxId, SfxDef> = {
 
 // ------------------------------------------------------------ playing them
 
+const STEPS: ReadonlySet<SfxId> = new Set(['step', 'stepRun', 'stepGrate']);
 interface Live { id: SfxId; voice: Voice; tail: AudioNode[]; end: number; dying: boolean }
 
 export class SfxPlayer {
   private live: Live[] = [];
+  private walked = 0;
+  private left = false;
   private readonly last = new Map<SfxId, number>();
   constructor(private readonly mix: Mix) {}
 
@@ -748,7 +751,8 @@ export class SfxPlayer {
   play(id: SfxId, t: number, o: { gain?: number; pan?: number; rate?: number } = {}): void {
     const d = SFX[id], k = this.mix.kit;
     if (!d || (o.gain ?? 1) <= 0.0005) return;
-    if (t - (this.last.get(id) ?? -1e9) < (d.gap ?? 0.04)) return;
+    const before = this.last.get(id) ?? -1e9;
+    if (t - before < (d.gap ?? 0.04)) return;
     this.last.set(id, t);
 
     const same = this.live.filter((l) => l.id === id && !l.dying && l.end > t);
@@ -756,17 +760,30 @@ export class SfxPlayer {
     if (id === 'caught') {
       for (const l of this.live) this.kill(l, t);
       this.mix.duck('world', 0, t, 1.5, 1.6, 0.006);
+      this.mix.duck('alert', 0, t, 1.5, 1.6, 0.006);
       this.mix.duck('music', 0, t, 1.5, 1.8, 0.006);
-    } else if (id === 'moodChase') this.mix.duck('music', db(-7), t, 0.35, 0.9);
-    else if (id === 'moodSuspicious' || id === 'moodSearch') this.mix.duck('music', db(-6), t, 0.4, 1);
+    } else if (id === 'moodChase') { this.mix.duck('music', db(-7), t, 0.35, 0.9); this.mix.duck('world', db(-6), t, 0.4, 0.8); }
+    else if (id === 'moodSuspicious' || id === 'camera') { this.mix.duck('music', db(-9), t, 0.45, 1); this.mix.duck('world', db(-7), t, 0.45, 0.7); }
+    else if (id === 'moodSearch') { this.mix.duck('music', db(-6), t, 0.4, 1); this.mix.duck('world', db(-4), t, 0.4, 0.7); }
     else if (id === 'reactorStart') this.mix.duck('music', db(-12), t, 3.9, 3);
 
-    const v = new Voice(k, t, Math.max(0.25, Math.min(4, o.rate ?? 1)));
+    let rate = o.rate ?? 1, pan = o.pan ?? 0, tread = 1;
+    if (STEPS.has(id)) {
+      // Left foot, right foot. On a long walk they sink back a little; stop, and the next step is plain again.
+      this.walked = t - before > 1.2 ? 0 : this.walked + 1;
+      this.left = !this.left;
+      rate *= this.left ? 1.035 : 0.97;
+      pan += this.left ? -0.07 : 0.07;
+      tread = db(-2 * Math.min(1, this.walked / 24));
+    }
+    const v = new Voice(k, t, Math.max(0.25, Math.min(4, rate)));
     const wild = d.loose ? db((k.rnd() * 2 - 1) * d.loose) : 1;
-    const level = k.gain(db(d.level) * (o.gain ?? 1) * wild);
+    // A warning from across the room is still a warning.
+    const near = d.group === 'alert' ? (o.gain ?? 1) ** 0.5 : o.gain ?? 1;
+    const level = k.gain(db(d.level) * near * wild * tread);
     v.out.connect(level);
     const tail: AudioNode[] = [v.out, level];
-    const place = k.pan(o.pan ?? 0, d.group === 'front' ? this.mix.front : this.mix.world);
+    const place = k.pan(pan, this.mix[d.group ?? 'world']);
     level.connect(place);
     tail.push(place);
     if (d.group !== 'front') {
@@ -789,6 +806,8 @@ export class SfxPlayer {
     l.voice.out.gain.setTargetAtTime(0, t, 0.006);
     l.end = Math.min(l.end, t + 0.06);
   }
+  /** Let go of everything in the building. The interface keeps its own sounds. */
+  hush(t: number): void { for (const l of this.live) if (SFX[l.id].group !== 'front') this.kill(l, t); }
   /** Unhook everything that has finished. */
   sweep(t: number): void {
     this.live = this.live.filter((l) => {

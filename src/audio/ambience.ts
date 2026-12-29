@@ -2,7 +2,11 @@
 import { db, note } from './kit';
 import { type Mix, ease } from './mix';
 
-/** Mains hum, ballast buzz and a little moving air. Silent at 0. Breathes on the story pulse. */
+/**
+ * Mains hum, ballast buzz and a little moving air. Silent at 0. Breathes on the story pulse.
+ * It is plain when the power comes on, then sinks back as the ear gets used to it, and its colour wanders over
+ * half a minute or so, so an hour of it is never one held note.
+ */
 export class Hum {
   private readonly level: GainNode;
   private readonly tone: BiquadFilterNode;
@@ -16,6 +20,9 @@ export class Hum {
 
     this.tone = k.filter('lowpass', 300, 0.5, breathe);
     mix.pulse.connect(k.gain(110, this.tone.frequency));
+    // Loads elsewhere in the building coming and going. The rates share no beat with the pulse or each other.
+    for (const [f, d] of [[1 / 13.7, 170], [1 / 31.3, 210]] as const) k.osc('sine', f, k.gain(d, this.tone.detune)).start(t);
+    k.osc('sine', 1 / 22.9, k.gain(0.1, breathe.gain)).start(t);
     // Two supplies a hair apart, so the hum turns over slowly instead of standing still.
     k.osc('mains', 50, k.gain(0.75, k.pan(-0.25, this.tone))).start(t);
     k.osc('mains', 50.04, k.gain(0.2, k.pan(0.8, this.tone))).start(t);
@@ -34,7 +41,9 @@ export class Hum {
     // Power dies faster than it gathers.
     const tau = v < this.now ? 0.09 : 0.2;
     this.now = v;
-    ease(this.level.gain, v ** 1.35 * db(-21), t, tau);
+    const full = v ** 1.35 * db(-21);
+    ease(this.level.gain, full, t, tau);
+    if (v > 0) this.level.gain.setTargetAtTime(full * db(-4), t + 6, 9);
     ease(this.tone.frequency, 320 + 1500 * v, t, tau);
   }
 }
@@ -56,14 +65,19 @@ export class Alarm {
       return;
     }
     const k = this.mix.kit;
-    const out = k.gain(0, this.mix.world);
-    out.connect(k.gain(0.6, this.mix.hall));
-    ease(out.gain, db(-24.5), t, 0.09);
+    const out = k.gain(0, this.mix.alert);
+    out.connect(k.gain(0.3, this.mix.hall));
+    // Unmistakable for the first turn of the horn, then a little further back so it can go on for a while.
+    ease(out.gain, db(-14.5), t, 0.05);
+    out.gain.setTargetAtTime(db(-17), t + 2.2, 1.2);
 
     // Turning away: quieter, duller and to the side.
     const pan = k.pan(0, out);
     const swing = k.gain(0.72, pan);
-    const horn = k.filter('lowpass', 760, 0.9, swing);
+    const horn = k.filter('lowpass', 1050, 0.9, swing);
+    // The rest of the building steps back for the first call.
+    this.mix.duck('music', db(-8), t, 1.4, 1.6);
+    this.mix.duck('world', db(-6), t, 1.2, 1.4);
     const nodes: AudioScheduledSourceNode[] = [];
     const lfo = (f: number, depth: number, to: AudioParam, late = 0): void => {
       const o = k.osc('sine', f, k.gain(depth, to));
@@ -72,9 +86,12 @@ export class Alarm {
     };
     lfo(0.25, 0.6, pan.pan);
     lfo(0.5, 0.26, swing.gain, 0.35);
-    lfo(0.5, 330, horn.frequency, 0.35);
+    lfo(0.5, 420, horn.frequency, 0.35);
 
     const hot = k.drive(2, horn);
+    // The bark of the horn's throat: a narrow band above the music, which also carries on small speakers.
+    const throat = k.filter('bandpass', 1750, 2.4, k.gain(5, swing));
+    hot.connect(throat);
     const high = note(27), low = note(24);
     for (const [ratio, g, kind] of [[1, 0.5, 'reed'], [0.5, 0.42, 'sawtooth'], [1.006, 0.34, 'sawtooth']] as const) {
       const o = k.osc(kind, (ratio * (high + low)) / 2, k.gain(g, hot));

@@ -21,7 +21,7 @@ const ORDERLY: Record<DroneMood, Feel> = {
   return: { speed: 0.9, shake: 9.5, edge: 0, level: 0.9, call: [36, 31, 1, 4, 0.42, 0] },
   suspicious: { speed: 1.16, shake: 15, edge: 0.3, level: 1.25, call: [37, 42, 0.36, 1.5, 0.52, 0.4] },
   search: { speed: 1.24, shake: 17, edge: 0.4, level: 1.3, call: [42, 37, 0.5, 1, 0.46, 0.5] },
-  chase: { speed: 1.62, shake: 27, edge: 1, level: 1.35, call: [44, 43, 0.125, 0.25, 0.55, 1] },
+  chase: { speed: 1.62, shake: 27, edge: 1, level: 1.2, call: [44, 43, 0.125, 0.25, 0.55, 1] },
 };
 /** The Porter has no song, only gears and a tired steering servo. */
 const PORTER: Record<DroneMood, Feel> = {
@@ -47,6 +47,8 @@ class Machine {
   private readonly voiceMod: GainNode;
   private mood: DroneMood | null = null;
   private nextCall = 0;
+  /** 0..1: how late this one answers, so a ward full of them does not call as one. */
+  private readonly stagger: number;
   gone = Infinity;
 
   constructor(mix: Mix, private readonly type: DroneVoice['type'], t: number) {
@@ -63,7 +65,19 @@ class Machine {
     this.pan = new Control(pan.pan, 0.07, 0.02);
     this.far = new Control(hall.gain, 0.15, 0.03);
 
-    const run = <T extends AudioScheduledSourceNode>(n: T): T => { n.start(t); this.nodes.push(n); return n; };
+    // No two machines are quite alike, and none starts in step with another. Two in perfect unison would be
+    // twice as loud as they should be and sound like one.
+    const own = 1 + (k.rnd() - 0.5) * 0.024, cents = 1200 * Math.log2(own);
+    this.stagger = k.rnd();
+    const run = <T extends AudioScheduledSourceNode>(n: T): T => {
+      if (n instanceof AudioBufferSourceNode) n.start(t, k.rnd() * n.buffer!.duration * 0.98);
+      else {
+        if (n instanceof OscillatorNode) n.detune.value = cents;
+        n.start(t + k.rnd() * 0.09);
+      }
+      this.nodes.push(n);
+      return n;
+    };
     const glide = (p: AudioParam, of: (f: Feel) => number, tau = 0.16): void => {
       let last = Number.NaN;
       this.moods.push((f, at) => {
@@ -99,7 +113,7 @@ class Machine {
       // Gear train under load, one chipped tooth, and the belly of the thing rolling over.
       const cogs = run(k.noise('cogs', k.gain(1.7, body)));
       cogs.connect(rough);
-      glide(cogs.playbackRate, (f) => f.speed, 0.25);
+      glide(cogs.playbackRate, (f) => f.speed * own, 0.25);
       const belly = k.filter('lowpass', 420, 0.9, k.gain(0.46, chop));
       glide(belly.frequency, (f) => 420 + 520 * f.edge);
       for (const [r, g] of [[1, 0.5], [1.496, 0.26], [2.013, 0.3]] as const) {
@@ -123,7 +137,7 @@ class Machine {
       const first = this.mood === null;
       this.mood = v.mood;
       this.quiet(t);
-      this.nextCall = t + (first ? 0.4 : 0.12);
+      this.nextCall = t + (first ? 0.4 + 1.4 * this.stagger : 0.12 + Math.min(0.5, feel.call[3] * 0.5) * this.stagger);
     }
     const near = Math.max(0, Math.min(1, v.near)), awake = Math.max(0, Math.min(1, v.awake));
     this.level.set(near ** 1.1 * awake ** 1.2 * feel.level * (this.type === 'orderly' ? 0.135 : 0.115), t);

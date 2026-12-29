@@ -39,7 +39,7 @@ export class Music {
   play(id: TrackId, t: number): void {
     if (id === (this.track?.id ?? 'none')) return;
     if (this.track) {
-      const tr = this.track, fade = id === 'escape' ? 0.35 : id === 'none' ? 1.8 : 1.3;
+      const tr = this.track, fade = id === 'escape' ? 0.35 : id === 'none' ? 0.5 : 1.3;
       ease(tr.dry.gain, 0, t, fade / 3);
       ease(tr.wet.gain, 0, t, fade / 3);
       tr.endAt = t + fade * 2.4;
@@ -63,6 +63,16 @@ export class Music {
   setMood(m: MoodId, t: number): void {
     this.mood = m;
     this.layers(t);
+  }
+  /** Back to the plain bed at once: the danger these layers were about is gone. */
+  reset(t: number): void {
+    this.mood = 'calm';
+    for (const l of this.track?.layers ?? []) {
+      if (!l.part.waits) continue;
+      l.on = false;
+      l.offAt = t;
+      for (const g of [l.dry, l.wet]) ease(g.gain, 0, t, 0.1);
+    }
   }
   private layers(t: number): void {
     for (const l of this.track?.layers ?? []) {
