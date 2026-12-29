@@ -259,7 +259,7 @@ export class Game extends Phaser.Scene implements UiGame {
       case 'pickup':
         play(e.item === 'card1' || e.item === 'card2' ? 'card' : 'pickup');
         this.toast(e.item === 'bolts' ? 'Bolts x3' : e.text, 'item');
-        if (e.item === 'bolts') this.hint('throw', `Hold ${this.key('throw')} to aim, let go to throw`);
+        if (e.item === 'bolts') this.hint('throw', `Hold ${this.key('throw')} to aim, let go to throw. Drones go to the noise`);
         if (e.item === 'wedge') this.hint('wedge', 'The wedge holds a powered door open');
         if (e.item === 'fuse') this.toast('One more feed, once the grid is linked', 'info');
         break;
@@ -403,6 +403,7 @@ export class Game extends Phaser.Scene implements UiGame {
   restartCheckpoint(): void {
     this.dropOverlay();
     this.app.audio.alarm(false);
+    if (this.scene.isActive('hud')) (this.scene.get('hud') as Hud).hush();
     this.world.restart();
     this.world.drain();
     // From the top, so the escape does not restart at its most frantic.

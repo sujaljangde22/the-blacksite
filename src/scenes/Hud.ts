@@ -50,6 +50,8 @@ export class Hud extends Phaser.Scene {
     };
   }
 
+  /** After a restart, what was said before it no longer applies. */
+  hush(): void { this.toasts = []; }
   /** Short message at the lower right. The same words are never stacked twice. */
   toast(text: string, kind: Kind): void {
     this.toasts = this.toasts.filter((q) => q.text !== text);

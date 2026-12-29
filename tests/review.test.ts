@@ -112,3 +112,21 @@ describe('interruptions', () => {
     expect((w as unknown as { save: { checkpoint: GameState } }).save.checkpoint.stats.caught).toBe(3);
   });
 });
+
+describe('what the panel and the prompts tell the player', () => {
+  const at = (room: 'lab' | 'storage' | 'security', state: Partial<GameState> = {}): World => {
+    const start: GameState = { ...newState(), room, ...state, at: { x: 0, y: 0 } };
+    return new World(ROOMS, { checkpoint: start, escapeStart: null });
+  };
+  it('the panel names the door out of the room that a zone runs, and the lasers it raises', () => {
+    expect(at('lab').panel('panel-lab').zones.find((z) => z.id === 'ward')!.runs).toContain('Storage door');
+    const check = (w: World): string => w.panel(ROOMS.security.objects.find((o) => o.kind === 'panel')!.id).zones.find((z) => z.id === 'check')!.wakes;
+    expect(check(at('security'))).toContain('lasers');
+    expect(check(at('security', { flags: ['laser'] }))).not.toContain('lasers');
+  });
+  it('a dead door says which zone it needs', () => {
+    const w = makeWorld({ objects: [door] }, { zones: { ...both, test: false } });
+    put(w, 14, 5); w.player.dir = 'e';
+    expect(use(w).find((e) => e.type === 'denied')).toMatchObject({ text: 'No power: Test Wing' });
+  });
+});

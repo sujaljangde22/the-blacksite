@@ -625,7 +625,7 @@ export class World {
       const f = this.describe(o);
       if (!f) continue;
       const r = footprint(o), cx = (r.x + r.w / 2) * TILE - p.x, cy = (r.y + r.h / 2) * TILE - p.y, c = Math.hypot(cx, cy) || 1;
-      const score = d + (1 - (cx * v.x + cy * v.y) / c) * 7 + (o.kind === 'pickup' || o.kind === 'log' ? -5 : 0);
+      const score = d + (1 - (cx * v.x + cy * v.y) / c) * 7 + (o.kind === 'pickup' || (o.kind === 'log' && !this.state.logs.includes(o.log)) ? -5 : 0);
       if (score < best) { best = score; this.focus = { obj: o, ...f }; }
     }
   }
@@ -693,7 +693,7 @@ export class World {
           });
         } };
       case 'hatch': {
-        if (s.room === 'lab' && !this.has('hatch')) return this.no(o, 'Bolted from above');
+        if (s.room === 'lab' && !this.has('hatch')) return this.no(o, 'Bolted from the other side');
         return this.yes(s.room === 'lab' ? 'Climb up' : 'Climb down', () => {
           this.setFlag('hatch');
           this.over = 'room'; this.emit({ type: 'room', to: o.to.room, spawn: o.to.spawn });
