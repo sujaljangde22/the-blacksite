@@ -223,7 +223,7 @@ export class Game extends Phaser.Scene implements UiGame {
   private teach(): void {
     const w = this.world, p = w.player;
     if (p.lit && w.drones.some((d) => d.active && Math.hypot(d.x - p.x, d.y - p.y) < 230)) this.hint('light', 'In shadow they cannot see as far');
-    if (w.drones.some((d) => d.type === 'porter' && d.active && Math.abs(d.x - p.x) < 200 && Math.abs(d.y - p.y) < 115)) this.hint('porter', 'A Porter carries its own lamp. The dark will not hide you from it');
+    if (w.drones.some((d) => d.type === 'porter' && d.active && Math.abs(d.x - p.x) < 200 && Math.abs(d.y - p.y) < 115)) this.hint('porter', 'Porters carry a lamp. The dark will not hide you from one');
   }
 
   private handle(e: GameEvent): void {

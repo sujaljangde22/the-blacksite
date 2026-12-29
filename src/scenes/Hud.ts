@@ -5,7 +5,7 @@ import type { ColorName } from '../art/palette';
 import { bakeFonts, FONT } from '../ui/font';
 import { boltIcon, figure, itemIcon, MARK } from '../ui/icons';
 import { actionKey, capWidth, clamp, ease, keycap } from '../ui/kit';
-import { Paint, textWidth } from '../ui/paint';
+import { Paint, textWidth, wrap } from '../ui/paint';
 
 type Kind = 'info' | 'item' | 'warn' | 'save';
 interface Toast { text: string; kind: Kind; t: number }
@@ -199,12 +199,14 @@ export class Hud extends Phaser.Scene {
     const edge = beside ? 238 : this.machine ? 372 : 470;
     for (let i = this.toasts.length - 1; i >= this.waiting; i--) {
       const q = this.toasts[i], left = TOAST_FOR[q.kind] - q.t;
+      const rows = beside ? wrap(q.text, 200) : [q.text];
+      y -= (rows.length - 1) * 11;
       const inn = ease(q.t * 5);
       const c: ColorName = q.kind === 'warn' ? 'amber3' : q.kind === 'save' ? 'mist' : 'bone';
       p.dissolve(Math.min(clamp(left * 3), 0.25 + inn), () => {
         const x = edge + Math.round((1 - inn) * 14);
-        p.text(x, y, q.text, c, { align: 'right', edge: 'ink' });
-        const mx = x - textWidth(q.text) - 13;
+        rows.forEach((r, n) => p.text(x, y + n * 11, r, c, { align: 'right', edge: 'ink' }));
+        const mx = x - textWidth(rows[0]) - 13;
         const mark = q.kind === 'item' ? null : MARK[q.kind];
         if (mark) {
           for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) p.art(mx + dx, y - 1 + dy, mark, { '#': 'ink' });

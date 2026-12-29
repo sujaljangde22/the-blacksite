@@ -259,13 +259,17 @@ export class Panel extends Overlay {
     if (this.onShut) { p.lines(tx, y + 5, wrap('The lift stops too. The way out is the maintenance ladder, which needs no power.', tw), 'ink', 10); return; }
     if (v.mode === 'spent') { p.lines(tx, y + 5, wrap('This panel has blown. It will not switch another zone.', tw), 'ink', 10); return; }
     if (!z) return;
-    // The door it runs goes on the same line when there is room for it.
-    const named = (s: string): string => { const full = `${s}: ${z.runs}`; return z.runs && textWidth(full) <= tw ? full : s; };
-    const stops = z.wakes ? `Stops ${z.wakes}` : 'No machines there';
+    // The door it runs is named too, unless the machines alone fill the line.
+    const does = (machines: string, door: string): string => {
+      if (!z.wakes) return z.runs ? `${door} the ${z.runs}` : 'No machines there';
+      const full = `${machines} ${z.wakes}, ${z.runs}`;
+      return z.runs && textWidth(full) <= tw ? full : `${machines} ${z.wakes}`;
+    };
+    const stops = does('Stops', 'Shuts off');
     if (v.mode === 'blackout') { say([[`Black out the ${z.name}`, 'ink'], [stops, 'iron1'], ['The power returns after ten seconds', 'iron1']]); return; }
-    if (z.on) { say([[named(`Cut the ${z.name}`), 'ink'], [stops, 'iron1'], ['Its feed goes back to the rack', 'iron1']]); return; }
+    if (z.on) { say([[`Cut the ${z.name}`, 'ink'], [stops, 'iron1'], ['Its feed goes back to the rack', 'iron1']]); return; }
     const cost = v.sheds ? `The ${v.sheds} goes dark` : 'Uses a spare feed';
-    say([[named(`Light the ${z.name}`), 'ink'], [z.wakes ? `Wakes ${z.wakes}` : 'No machines there', 'ink'], [cost, 'iron1']]);
+    say([[`Light the ${z.name}`, 'ink'], [does('Wakes', 'Powers'), 'ink'], [cost, 'iron1']]);
   }
   /** Drawn shut when the panel has no supply. */
   private shutters(x: number, y: number, w: number, h: number): void {
