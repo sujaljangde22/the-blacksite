@@ -112,22 +112,23 @@ export class World {
     }
     const first = !s.visited.includes(to);
     if (first) s.visited.push(to);
-    this.build();
+    this.build(this.blackouts);
     // During the escape only the start and the Laboratory hall are checkpoints.
     if (!s.escape || (to === 'lab' && this.save.checkpoint.room !== 'lab')) this.checkpoint();
   }
 
-  private build(): void {
+  /** Sets the room up from the state. Blackouts passed in carry on through the door. */
+  private build(dark: World['blackouts'] = []): void {
     const s = this.state;
     this.room = this.rooms[s.room];
     this.grid = new RoomGrid(this.room);
     this.over = null; this.alarm = null; this.focus = null;
-    this.bolts = []; this.pulses = []; this.blackouts = [];
+    this.bolts = []; this.pulses = []; this.blackouts = dark; this.pendingUse = false;
     this.running.clear(); this.doors.clear(); this.gates.clear();
     this.vx = this.vy = 0; this.stride = 0; this.actLeft = 0; this.afterAct = null; this.carry = 0;
-    this.liftWait = s.flags.includes('liftCalled') && !s.flags.includes('liftHere') ? ESCAPE.liftTime : null;
-    if (s.escape) for (const z of ZONE_IDS) s.zones[z] = true;
-    this.litOrder = ZONE_IDS.filter((z) => s.zones[z]);
+    this.liftWait = s.flags.includes('liftCalled') && !s.flags.includes('liftHere') ? this.liftWait ?? ESCAPE.liftTime : null;
+    if (s.escape) for (const z of ZONE_IDS) s.zones[z] = !dark.some((b) => b.zone === z);
+    this.litOrder = [...this.litOrder, ...ZONE_IDS.filter((z) => !this.litOrder.includes(z))].filter((z) => s.zones[z]);
     for (const z of ZONE_IDS) this.since[z] = 99;
     Object.assign(this.player, { x: s.at.x, y: s.at.y, dir: s.at.dir, move: 'idle', act: null, hiddenIn: null, noise: 0, aim: null });
     for (const o of this.room.objects) {
@@ -174,6 +175,9 @@ export class World {
     this.state = clone(from);
     this.state.stats = stats;
     if (from === this.save.escapeStart) this.save.checkpoint = clone(from);
+    // The time and the catches count even if the player leaves now.
+    this.save.checkpoint.stats = { ...stats };
+    this.opts.onSave?.(this.save);
     this.build();
   }
 
@@ -305,7 +309,7 @@ export class World {
       const powered = this.zoneOn(d.def.zone), manual = d.def.zone === null, wedged = this.state.wedgedDoor === d.def.id;
       if (!manual && !d.def.crossRoom && powered) {
         const cx = (d.def.x + d.def.w / 2) * TILE, cy = (d.def.y + d.def.h / 2) * TILE;
-        if (this.drones.some((r) => r.active && r.speed > 0 && Math.hypot(r.x - cx, r.y - cy) < 34)) this.openDoor(d);
+        if (this.drones.some((r) => r.active && (r.speed > 0 || r.mood !== 'patrol') && Math.hypot(r.x - cx, r.y - cy) < 44)) this.openDoor(d);
       }
       if (d.want && !manual && !wedged && powered) {
         if (this.clear(d.def)) d.timer -= dt; else d.timer = Math.max(d.timer, 0.6);
@@ -480,6 +484,8 @@ export class World {
     return true;
   }
   private noBolts = false;
+  /** Lowers the arm without throwing, for when play is interrupted. */
+  cancelAim(): void { this.player.aim = null; }
   private act(kind: NonNullable<PlayerSim['act']>, time: number, after?: () => void): void {
     this.player.act = kind; this.actLeft = time; this.afterAct = after ?? null;
   }
@@ -622,7 +628,7 @@ export class World {
     switch (o.kind) {
       case 'door': return this.describeDoor(o);
       case 'panel': return this.yes('Use power panel', () => {
-        this.checkpoint();
+        if (!this.state.escape) this.checkpoint();
         this.emit({ type: 'open', overlay: 'panel', id: o.id });
       }, 0.15);
       case 'terminal':

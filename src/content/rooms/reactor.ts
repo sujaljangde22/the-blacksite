@@ -94,7 +94,7 @@ export const reactor: RoomDef = {
   ],
   decor: [
     // Airlock
-    { key: 'wallSign', x: 5, y: 11 }, { key: 'wallGauge', x: 8, y: 12 }, { key: 'wallCable', x: 9, y: 11 }, { key: 'clock', x: 6, y: 12 },
+    { key: 'wallSign', x: 5, y: 11 }, { key: 'wallGauge', x: 5, y: 12 }, { key: 'wallVent', x: 9, y: 11 }, { key: 'clock', x: 6, y: 12 },
     { key: 'bench', x: 6, y: 20 }, { key: 'barrel', x: 10, y: 20 }, { key: 'floorStripe', x: 9, y: 16 }, { key: 'floorStripe', x: 9, y: 17 }, { key: 'floorArrow', x: 8, y: 16 }, { key: 'drain', x: 7, y: 18 },
 
     // Pump hall: two channels, the big pumps between them
@@ -119,7 +119,9 @@ export const reactor: RoomDef = {
     { key: 'pillar', x: 41, y: 13 }, { key: 'pillar', x: 41, y: 20 }, { key: 'pillar', x: 54, y: 13 }, { key: 'pillar', x: 54, y: 20 },
     { key: 'cables', x: 43, y: 16 }, { key: 'cables', x: 51, y: 17 }, { key: 'cables', x: 41, y: 16 }, { key: 'cables', x: 53, y: 17 }, { key: 'drain', x: 47, y: 12 }, { key: 'drain', x: 48, y: 21 },
     // Control niche
-    { key: 'wallScreens', x: 45, y: 1 }, { key: 'wallScreens', x: 48, y: 1 }, { key: 'console', x: 45, y: 3 }, { key: 'deskPc', x: 49, y: 3 }, { key: 'floorStripe', x: 45, y: 7 }, { key: 'floorStripe', x: 47, y: 7 }, { key: 'floorStripe', x: 49, y: 7 },
+    { key: 'console', x: 45, y: 3 }, { key: 'deskPc', x: 49, y: 3 }, { key: 'floorStripe', x: 45, y: 7 }, { key: 'floorStripe', x: 47, y: 7 }, { key: 'floorStripe', x: 49, y: 7 },
+    // Rails west of the way in, and a trolley under the camera
+    { key: 'railing', x: 45, y: 8 }, { key: 'railing', x: 46, y: 8 }, { key: 'trolley', x: 51, y: 8 },
     // Observation niche
     { key: 'glassWall', x: 45, y: 27 }, { key: 'glassWall', x: 46, y: 27 }, { key: 'glassWall', x: 49, y: 27 }, { key: 'glassWall', x: 50, y: 27 },
     { key: 'bench', x: 46, y: 30 }, { key: 'chair', x: 46, y: 28 }, { key: 'papers', x: 48, y: 28 }, { key: 'plant', x: 50, y: 30 },
@@ -135,8 +137,14 @@ export const reactor: RoomDef = {
     // Close round the vessel, so that it does not hear the core door either.
     { id: 'porter-core', type: 'porter', zone: 'core', pause: 0.2, route: [[54, 17], [52, 21], [48, 23], [44, 21], [43, 17], [44, 12], [48, 10], [52, 12]] },
   ],
-  // Over the locker, so nobody can stand right under it. It watches the way to the terminal, not the terminal.
-  cameras: [{ id: 'cam-pump', x: 21, y: 3, zone: 'pump', angle: 110, sweep: 90, period: 9 }],
+  // Each hangs over something solid, so nobody can stand right under it.
+  cameras: [
+    // The way to the terminal, not the terminal.
+    { id: 'cam-pump', x: 21, y: 3, zone: 'pump', angle: 110, sweep: 90, period: 9 },
+    // The west approach to the reactor switch, where the only cover is the turning shadow. It never sees the door, the
+    // pocket behind the north-west tank (the place to stand and watch) or the switch itself.
+    { id: 'cam-core', x: 51, y: 7, zone: 'core', angle: 150, sweep: 20, period: 9 },
+  ],
   lights: [
     { x: 7, y: 16, r: 5, zone: null, tint: 'cold', power: 0.45 },
     { x: 15, y: 16, r: 5, zone: 'pump', tint: 'cold' },
@@ -148,7 +156,8 @@ export const reactor: RoomDef = {
     { x: 22, y: 23, r: 6, zone: 'pump', tint: 'teal' },
     { x: 15, y: 28, r: 5, zone: 'pump', tint: 'cold' },
     { x: 30, y: 29, r: 4, zone: 'pump', tint: 'cold', power: 0.8 },
-    { x: 48, y: 17, r: 13, zone: 'core', tint: 'white', power: 0.85, rotor: { blades: 3, speed: 0.5 } },
+    // The bands turn the way the player walks, a little faster, so a careless walk is overtaken by the light.
+    { x: 48, y: 17, r: 13, zone: 'core', tint: 'white', power: 0.85, rotor: { blades: 3, speed: 0.8 } },
     { x: 48, y: 5, r: 4, zone: 'core', tint: 'teal', power: 0.7 },
     { x: 47, y: 29, r: 4, zone: 'core', tint: 'cold', power: 0.7 },
   ],

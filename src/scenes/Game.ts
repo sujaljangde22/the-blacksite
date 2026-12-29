@@ -72,6 +72,9 @@ export class Game extends Phaser.Scene implements UiGame {
     }
     this.app.audio.music(this.state.escape ? 'escape' : 'game');
     document.addEventListener('visibilitychange', this.onHide);
+    window.addEventListener('blur', this.onAway);
+    window.addEventListener('focus', this.onBack);
+    this.away = false;
     if (this.mode === 'continue') { this.showHud(); void this.openCurtain(); return; }
     const c = this.cameras.main;
     this.open('intro', { x: this.world.player.x + 8 - c.scrollX, y: this.world.player.y - 28 - c.scrollY });
@@ -79,10 +82,19 @@ export class Game extends Phaser.Scene implements UiGame {
   }
   private tearDown(): void {
     document.removeEventListener('visibilitychange', this.onHide);
+    window.removeEventListener('blur', this.onAway);
+    window.removeEventListener('focus', this.onBack);
     this.dropViews();
     this.app.audio.drones([]); this.app.audio.alarm(false); this.app.audio.hum(0); this.app.audio.mood('calm'); this.app.audio.paused(false);
   }
-  private onHide = (): void => { if (document.hidden && !this.overlay && !this.busy && !this.world.over) this.pauseGame(); };
+  /** The window lost focus while a shutter was moving, so the pause has to wait for it. */
+  private away = false;
+  private onHide = (): void => { if (document.hidden) this.onAway(); };
+  private onAway = (): void => {
+    this.away = this.busy;
+    if (!this.busy && !(this.overlay && FREEZES.has(this.overlay))) this.pauseGame();
+  };
+  private onBack = (): void => { this.away = false; };
 
   private dropViews(): void {
     if (!this.views) return;
@@ -111,6 +123,7 @@ export class Game extends Phaser.Scene implements UiGame {
   update(_time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.1);
     if (this.mode === 'attract') { this.attract(dt); return; }
+    if (this.away) this.onAway();
     const frozen = this.busy || (this.overlay !== null && FREEZES.has(this.overlay));
     if (!frozen) {
       this.world.step(this.overlay ? NO_INPUT : this.input_(), dt);
@@ -202,7 +215,7 @@ export class Game extends Phaser.Scene implements UiGame {
   private seasoned = false;
   private teach(): void {
     const w = this.world, p = w.player;
-    if (p.lit && w.drones.some((d) => d.active && Math.hypot(d.x - p.x, d.y - p.y) < 230)) this.hint('light', 'In shadow they see half as far');
+    if (p.lit && w.drones.some((d) => d.active && Math.hypot(d.x - p.x, d.y - p.y) < 230)) this.hint('light', 'In shadow they cannot see as far');
   }
 
   private handle(e: GameEvent): void {
@@ -239,7 +252,7 @@ export class Game extends Phaser.Scene implements UiGame {
         play(e.item === 'card1' || e.item === 'card2' ? 'card' : 'pickup');
         this.toast(e.item === 'bolts' ? 'Bolts x3' : e.text, 'item');
         if (e.item === 'bolts') this.hint('throw', `Hold ${this.key('throw')} to aim, let go to throw`);
-        if (e.item === 'wedge') this.hint('wedge', 'Use the wedge on an open powered door');
+        if (e.item === 'wedge') this.hint('wedge', 'The wedge holds a powered door open');
         if (e.item === 'fuse') this.toast('One more feed, once the grid is linked', 'info');
         break;
       case 'hide': play(e.entered ? 'hideIn' : 'hideOut'); if (e.entered) this.hint('hide', 'Safe, unless one saw you get in'); break;
@@ -292,7 +305,8 @@ export class Game extends Phaser.Scene implements UiGame {
     this.buildViews();
     const open = this.views!.fx.shutter(false, 300);
     if (first) this.toast(ROOM_NAMES[to], 'info');
-    this.keys.clear();
+    // Held keys carry on, so walking through a door does not stop you on the other side.
+    this.keys.endFrame();
     await open;
     this.busy = false;
   }
@@ -325,7 +339,8 @@ export class Game extends Phaser.Scene implements UiGame {
   private open(o: Overlay, data: object | undefined): void {
     this.dropOverlay();
     this.overlay = o;
-    this.keys.clear();
+    this.world.cancelAim();
+    this.keys.settle();
     if (FREEZES.has(o) && o !== 'caught' && o !== 'intro') this.app.audio.paused(true);
     this.scene.launch(o, data);
     this.scene.bringToTop(o);
@@ -335,7 +350,7 @@ export class Game extends Phaser.Scene implements UiGame {
     this.scene.stop(this.overlay);
     if (this.overlay === 'intro') this.showHud();
     this.overlay = null;
-    this.keys.clear();
+    this.keys.settle();
     this.app.audio.paused(false);
   }
 

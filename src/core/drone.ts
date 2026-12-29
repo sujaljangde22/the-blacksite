@@ -114,11 +114,12 @@ export class Drone implements DroneSim {
     const here = ctx.grid.zoneAt(this.x, this.y);
     const strayed = here !== null && !ctx.zoneOn(here);
     let up = home;
+    this.spent = false;
     if (this.active && (!home || strayed)) {
       if (this.mood === 'chase' && this.reserve > 0) {
         this.reserve -= dt * (ctx.escape ? 4 : 1);
         up = true;
-      } else if (home) { if (this.mood !== 'return') this.setMood('return', ctx); }
+      } else if (home) { this.spent = true; if (this.mood !== 'return') this.setMood('return', ctx); }
     } else if (home) this.reserve = Math.min(this.spec.reserve, this.reserve + dt);
     if (up) {
       if (this.goingDown) { this.goingDown = false; ctx.emit({ type: 'droneWake', id: this.id, x: this.x, y: this.y }); }
@@ -135,7 +136,9 @@ export class Drone implements DroneSim {
     }
   }
 
+  private spent = false;
   private look(dt: number, ctx: DroneCtx): void {
+    if (this.spent) { this.sees = false; this.awareness = 0; return; }
     const p = ctx.player;
     const dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy);
     const range = (p.lit ? this.spec.lit : this.spec.dark) * ctx.clear(this.x, this.y);
@@ -247,7 +250,9 @@ export class Drone implements DroneSim {
     let best = 0, bestD = Infinity;
     this.route.forEach((r, i) => { const d = Math.hypot(r.x - this.x, r.y - this.y); if (d < bestD) { bestD = d; best = i; } });
     if (this.path.length === 0) this.target = this.route[best];
-    if (this.travel(this.target, this.spec.patrol, dt, ctx, true) !== 'moving') {
+    const got = this.travel(this.target, this.spec.patrol, dt, ctx, true);
+    if (got === 'none') { this.speed = 0; return; }
+    if (got !== 'moving') {
       this.leg = this.route.indexOf(this.target);
       if (this.leg < 0) this.leg = best;
       this.wait = 0.3;
