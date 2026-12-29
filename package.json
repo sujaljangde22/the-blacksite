@@ -1,7 +1,14 @@
 {
   "name": "the-blacksite",
   "version": "1.0.0",
+  "description": "A stealth escape game for the browser. You decide which zones get power.",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://sujaljangde22.github.io/the-blacksite/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sujaljangde22/the-blacksite.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

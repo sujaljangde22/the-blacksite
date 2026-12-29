@@ -1,6 +1,6 @@
 # THE BLACKSITE: game design
 
-Status: waiting for approval. Nothing is built yet.
+This is the design the game was built from, written before the code. **It gives away the whole story and every puzzle.** Play first if you want to be surprised. Where the game and this page differ, the game is right.
 
 Items marked **(my call)** are choices made while writing this up. They were not in the brief or agreed in conversation, so check those first.
 
