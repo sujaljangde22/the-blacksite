@@ -115,7 +115,7 @@ describe('interruptions', () => {
 
 describe('what the panel and the prompts tell the player', () => {
   const at = (room: 'lab' | 'storage' | 'security', state: Partial<GameState> = {}): World => {
-    const start: GameState = { ...newState(), room, ...state, at: { x: 0, y: 0 } };
+    const start: GameState = { ...newState(), room, ...state, at: { x: 0, y: 0, dir: 's' } };
     return new World(ROOMS, { checkpoint: start, escapeStart: null });
   };
   it('the panel names the door out of the room that a zone runs, and the lasers it raises', () => {
