@@ -190,9 +190,11 @@ export class Hud extends Phaser.Scene {
 
   private drawToasts(): void {
     const p = this.p;
-    let y = this.machine ? 256 : 238;
+    // A power panel stands on the right with its keys below it, so there the message goes to its left.
+    const beside = this.scene.isActive('panel');
+    let y = beside ? 208 : this.machine ? 256 : 238;
     // Left of the most that can be carried.
-    const edge = this.machine ? 372 : 470;
+    const edge = beside ? 238 : this.machine ? 372 : 470;
     for (let i = this.toasts.length - 1; i >= this.waiting; i--) {
       const q = this.toasts[i], left = TOAST_FOR[q.kind] - q.t;
       const inn = ease(q.t * 5);
