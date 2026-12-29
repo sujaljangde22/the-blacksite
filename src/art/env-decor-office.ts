@@ -1,7 +1,7 @@
 // Desks, chairs, shelves and the flat clutter that lies around on floors.
 import { Px, bayer, hash, noise, type C } from './env-px';
 import { CARD, STEEL, WOOD, box, lines, panel, screen, sprite } from './env-kit';
-import type { AddDecor } from './decor';
+import { placed, type AddDecor } from './decor';
 
 function deskBody(p: Px, y: number): void {
   box(p, 1, y, 32, 10, 13, WOOD);
@@ -91,18 +91,19 @@ function plant(p: Px, v: number): void {
 
 // ------------------------------------------------------------------ flat things
 
-function sheet(p: Px, x: number, y: number, tilt: number, s: number): void {
-  const rows: Record<number, string[]> = {
-    0: ['wwwwww', 'wllllw', 'wwwwww', 'wlllww', 'wwwwww', 'wllwww', 'wwwwwg'],
-    1: ['..www...', '.wllwww.', 'wwwllww.', 'wllwwwwg', '.wwllwg.', '..wwwwg.', '....wg..'],
-    2: ['....www.', '..wwwlw.', 'wwwllwww', 'wllwwllw', 'gwwllwww', '.gwwwwg.', '..gwg...'],
-  };
-  p.art(x, y, rows[tilt], { w: s ? 'bone' : 'frost', l: 'iron3', g: 'iron2' });
+/** One page lying on the floor, leaning by `lean` pixels from its top edge to its bottom edge. */
+function sheet(p: Px, x: number, y: number, lean: number, clean: boolean): void {
+  for (let j = 0; j < 8; j++) {
+    const o = x + Math.round((lean * j) / 7), text = j > 1 && j < 7 && j % 2 === 0;
+    p.hl(o, y + j, 6, j === 0 || clean ? 'bone' : 'iron3').set(o + 5, y + j, 'iron2');
+    if (text) p.hl(o + 1, y + j, 2 + ((j + x) % 3), clean ? 'iron3' : 'iron2');
+  }
+  p.hl(x + lean, y + 8, 6, 'iron0');
 }
 function papers(p: Px, v: number): void {
-  if (v === 0) { sheet(p, 1, 1, 1, 1); sheet(p, 7, 6, 2, 1); sheet(p, 2, 8, 0, 0); }
-  else if (v === 1) { sheet(p, 4, 2, 0, 1); sheet(p, 7, 5, 1, 0); p.art(1, 11, ['.ww.', 'wgww', '.wg.'], { w: 'bone', g: 'iron3' }); }
-  else { p.rect(2, 4, 9, 8, 'skin2').hl(2, 4, 9, 'bone').hl(2, 11, 9, 'amber0').vl(10, 5, 7, 'skin1').rect(4, 3, 4, 2, 'skin2'); sheet(p, 6, 6, 2, 1); sheet(p, 8, 1, 0, 0); }
+  if (v === 0) { sheet(p, 2, 1, -2, false); sheet(p, 7, 6, 3, true); }
+  else if (v === 1) { sheet(p, 5, 3, 0, false); sheet(p, 7, 5, 2, true); }
+  else { p.rect(2, 4, 9, 9, 'skin2').hl(2, 4, 9, 'bone').hl(2, 13, 9, 'amber0').vl(10, 5, 8, 'skin1').rect(3, 3, 4, 1, 'skin2'); sheet(p, 7, 6, 2, true); }
 }
 /** An irregular pool. fn picks the colour from how deep inside the edge a pixel is. */
 function pool(p: Px, seed: number, squash: number, fn: (e: number, x: number, y: number) => C | null): void {
@@ -145,10 +146,11 @@ function cables(p: Px, v: number): void {
   else { run([0, 8, 10, 7, 14, 4, 17, 5], 'amber1', 'amber0'); run([31, 9, 24, 10, 20, 7], 'amber1', 'amber0'); p.dots('skin2', 18, 5, 18, 6, 19, 7, 19, 8).dots('iron3', 18, 4, 19, 9); }
 }
 const PAINTED = (p: Px, seed: number): void => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.has(x, y) && (noise(x, y, 4, seed) > 0.72 || hash(x, y, seed) < 0.06)) p.set(x, y, null); };
-function floorArrow(p: Px, v: number): void {
-  for (let i = 0; i < 7; i++) p.vl(8 + i, 2 + i, 13 - i * 2, 'iron3');
-  p.rect(1, 6, 7, 5, 'iron3').hl(1, 6, 7, 'bone').line(8, 2, 14, 8, 'bone');
-  for (let y = 0; y < 17; y++) for (let x = 0; x < 16; x++) if (p.has(x, y) && noise(x, y, 3, 81 + v) > 0.8) p.set(x, y, null);
+/** A painted arrow, worn at the edges but never so far that it stops pointing. */
+function floorArrow(p: Px, v: number, up = false, c: C = 'mist'): void {
+  const dot = (x: number, y: number): void => { if (noise(x, y, 3, 81 + v) < 0.84) p.set(up ? 15 - y : x, up ? 15 - x : y, c); };
+  for (let x = 1; x < 9; x++) for (let y = 6; y < 10; y++) dot(x, y);
+  for (let i = 0; i < 6; i++) for (let y = 2 + i; y < 14 - i; y++) dot(9 + i, y);
 }
 function floorStripe(p: Px, v: number): void {
   for (let y = 4; y < 12; y++) for (let x = 0; x < 32; x++) p.set(x, y, (x + y) % 8 < 4 ? (y < 6 ? 'skin2' : 'amber1') : 'iron0');
@@ -171,7 +173,11 @@ export function officeDecor(add: AddDecor): void {
   for (const v of [0, 1, 2]) add('stain', sprite(32, 32, (p) => stain(p, v), false));
   for (const v of [0, 1, 2]) add('cables', sprite(32, 16, (p) => cables(p, v), false));
   for (const v of [0, 1]) add('puddle', sprite(32, 14, (p) => puddle(p, v), false));
-  for (const v of [0, 1]) add('floorArrow', sprite(16, 17, (p) => floorArrow(p, v), false));
+  for (const v of [0, 1]) add('floorArrow', sprite(16, 16, (p) => floorArrow(p, v), false));
+  add('floorArrow', sprite(16, 16, (p) => floorArrow(p, 0, false, 'iron1'), false), { only: 'lift' });
+  // In Storage the ways on are to the north: the cold dock and the reactor gate.
+  const north = [2, 3].map((v) => sprite(16, 16, (p) => floorArrow(p, v, true), false));
+  for (const px of placed('floorArrow', sprite(16, 16, (p) => floorArrow(p, 0), false), [[31, 22, north[0]], [32, 22, north[1]], [50, 15, north[1]], [51, 15, north[0]]])) add('floorArrow', px, { only: 'storage' });
   for (const v of [0, 1, 2]) add('floorStripe', sprite(32, 16, (p) => floorStripe(p, v), false));
   add('drain', sprite(16, 16, drain, false));
 }

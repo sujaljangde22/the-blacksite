@@ -80,7 +80,8 @@ function storageFace(c: Ctx): void {
   for (const tx of modules(c)) {
     const x = tx * TILE, r = rng.next();
     if (mod(x, 64) < 12 || mod(x, 64) > 52) continue;
-    if (r < 0.14) { // number plate
+    if (r < 0.14) { // number plate, unless a sign beside it would run into it and read as one label
+      if (!c.free(tx - 1) || !c.free(tx + 1)) continue;
       p.rect(x + 1, Y + 6, 14, 9, 'coal').frame(x + 1, Y + 6, 14, 9, 'iron1').text(x + 3, Y + 8, `${String.fromCharCode(65 + mod(tx, 5))}-${1 + mod(tx, 8)}`, 'bone');
     } else if (r < 0.26) vent(p, x + 1, Y + 5, 14, 8, 'iron2');
     else if (r < 0.4) conduit(p, x + 7, Y + 2, 20, 'iron3');

@@ -1,6 +1,8 @@
 // Floors: a material per grid character, then wear, then the dark contact edge along walls.
-import { TILE, type RoomId } from '../core/types';
-import { Px, Rng, bayer, darker, hash, lighter, noise, type C } from './env-px';
+import { DECOR, TILE, type RoomId } from '../core/types';
+import { footprint } from '../core/solid';
+import { ZONES } from '../content/zones';
+import { Px, Rng, bayer, capsWidth, darker, hash, lighter, noise, type C } from './env-px';
 import type { RoomMap } from './env-map';
 
 type Mat = (x: number, y: number, d: number) => C;
@@ -27,10 +29,9 @@ function clinic(base: C, grout: C, accent: C, seed: number): Mat {
     if (d === 11 || d === 12) return mod(x, 16) === 0 || mod(y, 16) === 0 ? darker(accent) : accent;
     const u = mod(x, 16), v = mod(y, 16), tx = x >> 4, ty = y >> 4, r = hash(tx, ty, seed);
     if (u === 0 || v === 0) return grout;
-    if (r < 0.05 && d < 40) { // broken tile: bare screed with a jagged edge
-      const e = Math.min(u, v, 16 - u, 16 - v) + hash(x, y, seed + 2) * 3;
-      if (e > 3.4) return hash(x, y, seed + 4) < 0.2 ? 'iron1' : 'iron2';
-      if (e > 2.6) return 'iron1';
+    if (r < 0.035 && d < 40) { // corner broken off: a clean diagonal bite with a shaded lip, in the floor's own tones
+      const flip = r < 0.018, e = (flip ? 16 - u : u) + v - 13 - Math.floor(noise(x, y, 4, seed + 2) * 5);
+      if (e < 0) return e === -1 ? lighter(base) : e < -1 && hash(x, y, seed + 4) < 0.08 ? base : grout;
     }
     if (u === 1 || v === 1) return r > 0.45 ? lighter(base) : base;
     if (r > 0.9 && u + v > 9 && u + v < 13 && u > 2 && v > 2) return lighter(base);
@@ -51,10 +52,9 @@ function plates(base: C, seam: C, size: number, bolt: C, seed: number, treadShar
     if (bu === 0 && bv === 0) return seam;
     if (bu === 1 && bv === 0 && u < size / 2) return bolt;
     if (r < treadShare && u > 6 && v > 6 && u < size - 6 && v < size - 6) {
-      const a = mod(u, 6), b = mod(v, 6), lean = mod(Math.floor(u / 6) + Math.floor(v / 6), 2) === 0;
-      if (a < 4 && b === (lean ? 1 + a : 4 - a)) return lighter(base);
-      if (a < 4 && b === (lean ? 2 + a : 5 - a)) return darker(base);
-      return base;
+      // Short raised bars, well apart, so the plate reads as a texture and not as wire mesh.
+      const a = mod(u, 8) - 2, b = mod(v, 8) - 2, lean = mod(Math.floor(u / 8) + Math.floor(v / 8), 2) === 0;
+      return a >= 0 && a < 4 && b === (lean ? a : 3 - a) ? darker(base) : base;
     }
     if (r > 0.8 && noise(x, y, 14, seed + 5) > 0.62 && bayer(x, y, 3)) return darker(base);
     return base;
@@ -141,7 +141,7 @@ const STYLES: Record<RoomId, Record<string, Mat>> = {
     ',': concrete('iron2', 34, 96), '~': frost('steel', 35),
   },
   reactor: {
-    '.': plates('iron2', 'iron0', 48, 'iron3', 41, 0.35), '_': plates('steel', 'slate', 32, 'haze', 42, 0), ':': grating('iron2', 43),
+    '.': plates('iron2', 'iron0', 48, 'iron3', 41, 0.25), '_': plates('steel', 'slate', 32, 'haze', 42, 0), ':': grating('iron2', 43),
     ',': concrete('iron2', 44, 64), '~': frost('steel', 45),
   },
   lift: {
@@ -167,9 +167,41 @@ export function paintFloors(m: RoomMap): Px {
     for (let y = ty * TILE; y < ty * TILE + TILE; y++) for (let x = tx * TILE; x < tx * TILE + TILE; x++) p.set(x, y, mat(x, y, m.dist[y * W + x]));
   }
   joins(p, m);
+  names(p, m);
   wear(p, m, WEAR[m.room.id]);
   contact(p, m);
   return p;
+}
+
+/**
+ * Each zone's name painted once on its floor, on the clear stretch nearest the zone's middle. Power panels talk
+ * about zones by name, so the floor says which one you are standing in.
+ */
+function names(p: Px, m: RoomMap): void {
+  const paint: C = m.room.id === 'lift' ? 'iron1' : 'mist';
+  const taken = new Set<number>(), block = (x: number, y: number, w: number, h: number): void => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) taken.add((y + j) * m.w + x + i); };
+  for (const d of m.room.decor) { const def = DECOR[d.key], up = def.layer === 'stand' ? (def.opaque ? 2 : 1) : 0; if (def.layer !== 'wall') block(d.x, d.y - up, def.w, def.h + up); }
+  for (const o of m.room.objects) { const f = footprint(o); block(f.x, f.y - 1, f.w, f.h + 1); }
+  for (const id of new Set(m.room.zones.map((z) => z.zone))) {
+    const word = ZONES.find((z) => z.id === id)!.name.toUpperCase(), cw = capsWidth(word, 2), n = Math.ceil((cw + 6) / TILE);
+    const tiles: [number, number][] = [];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.kind(x, y) === 'floor' && m.zoneAt(x, y) === id) tiles.push([x, y]);
+    const cx = tiles.reduce((s, t) => s + t[0], 0) / tiles.length, cy = tiles.reduce((s, t) => s + t[1], 0) / tiles.length;
+    let best: [number, number] | null = null, near = Infinity;
+    for (const [x, y] of tiles) {
+      const clear = (tx: number, ty: number): boolean => m.kind(tx, ty) === 'floor' && !taken.has(ty * m.w + tx);
+      let ok = true, crowd = 0;
+      for (let i = 0; i < n && ok; i++) {
+        ok = clear(x + i, y) && m.zoneAt(x + i, y) === id && m.char(x + i, y) !== ':' && m.char(x + i, y) === m.char(x, y);
+        crowd += +!clear(x + i, y - 1) + +!clear(x + i, y + 1);
+      }
+      const far = Math.hypot(x + n / 2 - cx, (y - cy) * 1.4) + crowd * 1.5;
+      if (ok && far < near) { near = far; best = [x, y]; }
+    }
+    if (!best) continue;
+    const X = best[0] * TILE + ((n * TILE - cw) >> 1), Y = best[1] * TILE + 1, t = new Px(cw, 14).caps(0, 0, word, 'bone', 2);
+    for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if (t.has(x, y) && noise(X + x, Y + y, 3, 101) < 0.88 && hash(X + x, Y + y, 102) > 0.05) p.set(X + x, Y + y, paint);
+  }
 }
 
 /** A metal strip where one material meets another. */

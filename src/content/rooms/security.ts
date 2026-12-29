@@ -113,7 +113,7 @@ export const security: RoomDef = {
     { key: 'pillar', x: 8, y: 12 }, { key: 'pillar', x: 8, y: 15 }, { key: 'pillar', x: 23, y: 12 },
     { key: 'gunLocker', x: 23, y: 15 }, { key: 'gunLocker', x: 25, y: 15 },
     { key: 'wallScreens', x: 10, y: 8 }, { key: 'wallSign', x: 15, y: 8 }, { key: 'wallSign', x: 26, y: 8 }, { key: 'wallGauge', x: 24, y: 9 },
-    { key: 'floorArrow', x: 26, y: 13 }, { key: 'floorArrow', x: 27, y: 14 }, { key: 'floorStripe', x: 27, y: 12 }, { key: 'stain', x: 10, y: 13 },
+    { key: 'floorArrow', x: 27, y: 14 }, { key: 'floorStripe', x: 27, y: 12 }, { key: 'stain', x: 10, y: 13 },
     { key: 'plant', x: 25, y: 10 }, { key: 'crate', x: 22, y: 19 }, { key: 'puddle', x: 23, y: 18 },
     // Evidence cage
     { key: 'cage', x: 17, y: 8 }, { key: 'cage', x: 18, y: 8 },

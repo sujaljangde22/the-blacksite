@@ -1,37 +1,54 @@
 // Storage racking, freight and lifting gear.
-import { Px, Rng, bayer, noise } from './env-px';
-import { CARD, GREEN, PAINT, RED, STEEL, WOOD, box, drum, panel, sprite, type Ramp } from './env-kit';
-import type { AddDecor } from './decor';
+import { Px, Rng, bayer, noise, type C } from './env-px';
+import { GREEN, PAINT, RED, STEEL, WOOD, box, drum, panel, sprite, type Ramp } from './env-kit';
+import { placed, type AddDecor } from './decor';
 
+/** Kraft board. No bright edges: a stack of cartons must read as mass, not as a row of outlines. */
+const KRAFT: Ramp = ['skin2', 'skin1', 'amber1', 'amber0'];
 function carton(p: Px, x: number, y: number, w: number, top: number, front: number, label: number): void {
-  box(p, x, y, w, top, front, CARD);
-  p.vl(x + (w >> 1), y, top + Math.min(4, front), 'bone').vl(x + (w >> 1) + 1, y, top + Math.min(4, front), 'amber1');
-  if (label === 1 && w > 9) p.rect(x + 2, y + top + 3, 4, 3, 'bone').hl(x + 3, y + top + 4, 2, 'iron1');
-  if (label === 2 && w > 9) p.dots('amber0', x + 3, y + top + 4, x + 3, y + top + 5, x + 2, y + top + 5, x + 4, y + top + 5, x + 3, y + top + 6);
+  box(p, x, y, w, top, front, KRAFT);
+  p.vl(x + (w >> 1), y, top + front, 'amber0').set(x + (w >> 1), y, 'skin1');
+  if (label === 1 && w > 9 && front > 5) p.rect(x + w - 6, y + top + front - 4, 4, 2, 'iron3');
+  if (label === 2 && w > 9 && front > 6) p.dots('amber0', x + 3, y + top + 3, x + 3, y + top + 4, x + 2, y + top + 4, x + 4, y + top + 4, x + 3, y + top + 5);
 }
+type Good = 'carton' | 'drum' | 'case' | 'bundle' | 'gap';
+/** What each kind of shelf holds, so one stack can be told from the next. */
+const STOCK: readonly (readonly Good[])[] = [
+  ['carton', 'carton', 'carton', 'gap'], ['drum', 'drum', 'drum', 'gap'], ['bundle', 'bundle', 'carton', 'gap'], ['case', 'gap', 'gap'],
+  ['case', 'case', 'drum'], ['carton', 'gap', 'gap', 'gap'], ['carton', 'drum', 'case', 'bundle', 'gap'],
+];
 /** Goods standing on a shelf with their base on row y, filling x0..x1. */
-function goods(p: Px, rng: Rng, x0: number, x1: number, y: number, room: number): void {
+function goods(p: Px, rng: Rng, x0: number, x1: number, y: number, room: number, stock: readonly Good[]): void {
   let x = x0 + rng.int(0, 2);
   while (x < x1 - 5) {
-    const k = rng.int(0, 6), left = x1 - x;
-    if (k <= 2) { const w = Math.min(left, rng.int(8, 14)), h = rng.int(5, room - 4); carton(p, x, y - h - 2, w, 2, h, rng.int(0, 2)); x += w + rng.int(0, 1); }
-    else if (k === 3) { const w = Math.min(left, 9), r: Ramp = rng.of([STEEL, GREEN, RED]); drum(p, x, y - 11, w, 4, 11, r); p.hl(x, y - 5, w, r[3]); x += w + 1; }
-    else if (k === 4) { const w = Math.min(left, 12); box(p, x, y - 9, w, 2, 7, STEEL); p.rect(x + (w >> 1) - 1, y - 6, 3, 2, 'iron1').vl(x + 2, y - 7, 7, 'steel').vl(x + w - 3, y - 7, 7, 'steel'); x += w + 1; }
-    else if (k === 5) { const w = Math.min(left, 11); for (let j = 0; j < 3; j++) p.rect(x, y - 3 - j * 3, w, 3, 'moss1').hl(x, y - 3 - j * 3, w, 'moss2').hl(x, y - 1 - j * 3, w, 'moss0').vl(x + 3, y - 3 - j * 3, 2, 'bone'); x += w + 1; }
-    else x += rng.int(4, 9);
+    const k = rng.of(stock), left = x1 - x;
+    if (k === 'carton') { const w = Math.min(left, rng.int(9, 16)), h = rng.int(5, room - 4); carton(p, x, y - h - 2, w, 2, h, rng.int(0, 2)); x += w + rng.int(0, 1); }
+    else if (k === 'drum') { const w = Math.min(left, 9), r: Ramp = rng.of([STEEL, GREEN, RED]); drum(p, x, y - 11, w, 4, 11, r); p.hl(x, y - 5, w, r[3]); x += w + 1; }
+    else if (k === 'case') { const w = Math.min(left, 12); box(p, x, y - 9, w, 2, 7, STEEL); p.rect(x + (w >> 1) - 1, y - 6, 3, 2, 'iron1').vl(x + 2, y - 7, 7, 'steel').vl(x + w - 3, y - 7, 7, 'steel'); x += w + 1; }
+    else if (k === 'bundle') { const w = Math.min(left, 13), n = rng.int(2, 3); for (let j = 0; j < n; j++) p.rect(x, y - 3 - j * 3, w, 3, 'moss1').hl(x, y - 3 - j * 3, w, 'moss2').hl(x, y - 1 - j * 3, w, 'moss0').vl(x + 3, y - 3 - j * 3, 2, 'bone'); x += w + 1; }
+    else x += rng.int(5, 11);
   }
 }
+/** A dust sheet over the upper decks of one bay. */
+function tarp(p: Px, x: number, w: number): void {
+  for (let i = 0; i < w; i++) {
+    const f = (i * 3 + (i >> 2)) % 11, h = 27 + (f < 4 ? 2 : f < 7 ? 1 : 0), c: C = f < 2 ? 'haze' : f < 6 ? 'steel' : f < 9 ? 'slate' : 'navy';
+    p.vl(x + i, 9, h, c).vl(x + i, 8 + ((i >> 2) % 2), 2, 'haze').set(x + i, 9 + h, 'black');
+  }
+  p.line(x, 25, x + w - 1, 22, 'navy').line(x, 24, x + w - 1, 21, 'steel');
+}
 function shelf(p: Px, v: number): void {
-  const rng = new Rng(`shelf-${v}`), W = 64;
+  const rng = new Rng(`shelf-${v}`), W = 64, stock = STOCK[v];
   p.rect(1, 12, W, 41, 'black');
   for (let x = 6; x < W - 2; x += 9) p.line(x, 13, x + 8, 50, 'coal');
   // Decks, back to front: underside shadow, goods, then the beam in front of their feet.
   for (const [i, y] of [[0, 22], [1, 36], [2, 50]]) {
-    goods(p, rng, 5, W - 4, y, i === 0 ? 16 : 12);
+    for (const x of [5, 36]) goods(p, rng, x, x + 25, y, i === 0 ? 16 : 12, stock);
     p.hl(4, y, W - 6, 'skin2').hl(4, y + 1, W - 6, 'amber1').hl(4, y + 2, W - 6, 'amber0');
     if (i < 2) p.shade(4, y + 3, W - 6, 2, 1);
-    for (let x = 12; x < W - 8; x += 17) p.rect(x, y, 5, 2, 'bone').hl(x + 1, y + 1, 3, 'iron2');
+    for (let x = 12; x < W - 8; x += 34) p.rect(x, y, 5, 2, 'iron3').hl(x + 1, y + 1, 3, 'iron1');
   }
+  if (v === 3) tarp(p, 35, 26); else if (v === 6) tarp(p, 5, 27);
   for (const x of [1, 32, 61]) {
     p.vl(x, 9, 45, 'mist').vl(x + 1, 9, 45, 'haze').vl(x + 2, 9, 45, 'steel').vl(x + 3, 9, 45, 'navy').hl(x, 8, 4, 'frost');
     for (let y = 11; y < 53; y += 3) p.set(x + 1, y, 'navy');
@@ -141,7 +158,11 @@ function craneRail(p: Px): void {
 }
 
 export function storageDecor(add: AddDecor): void {
-  for (const v of [0, 1, 2, 3, 4]) add('shelf', sprite(66, 55, (p) => shelf(p, v)));
+  const shelves = STOCK.map((_, v) => sprite(66, 55, (p) => shelf(p, v)));
+  for (const px of [shelves[4], shelves[0]]) add('shelf', px);
+  // No two neighbours in the Loading Bay hold the same thing.
+  const bay = [[13, 23, 0], [17, 23, 6], [25, 23, 1], [35, 23, 2], [39, 23, 5], [13, 27, 5], [20, 27, 4], [24, 27, 0], [33, 27, 3], [37, 27, 1], [17, 19, 2]].map(([x, y, v]) => [x, y, shelves[v]] as const);
+  for (const px of placed('shelf', shelves[6], bay)) add('shelf', px, { only: 'storage' });
   for (const v of [0, 1, 2, 3]) add('crate', sprite(17, 26, (p) => crate(p, v)));
   for (const v of [0, 1]) add('crateStack', sprite(34, 51, (p) => crateStack(p, v)));
   for (const v of [0, 1, 2]) add('pallet', sprite(34, 51, (p) => pallet(p, v)));

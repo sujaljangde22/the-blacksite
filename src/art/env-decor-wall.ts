@@ -1,7 +1,8 @@
 // Things that hang on wall faces.
 import { Px, bayer, hash, noise, type C } from './env-px';
 import { IRON, lines, panel, sprite } from './env-kit';
-import type { AddDecor } from './decor';
+import type { RoomId } from '../core/types';
+import { placed, type AddDecor } from './decor';
 
 function wallScreens(p: Px, f: number): void {
   const on = f >= 0;
@@ -34,11 +35,18 @@ function wallVent(p: Px): void {
   for (let y = 4; y < 12; y += 2) p.hl(3, y, 10, 'black').hl(3, y + 1, 10, 'iron1');
   p.dots('iron0', 2, 3, 13, 3, 2, 11, 13, 11).line(9, 14, 9, 15, 'iron2');
 }
-function wallSign(p: Px, v: number): void {
-  const [bg, fg, edge]: C[] = v === 1 ? ['red1', 'bone', 'red0'] : v === 2 ? ['bone', 'teal0', 'iron2'] : ['teal0', 'bone', 'black'];
-  p.rect(1, 3, 30, 10, bg).hl(1, 3, 30, v === 2 ? 'bone' : v === 1 ? 'skin1' : 'teal1').hl(1, 13, 30, 'black').vl(30, 4, 9, edge).hl(1, 12, 30, edge).dots('iron3', 2, 4, 29, 4, 2, 11, 29, 11);
-  p.text(v === 1 ? 5 : 4, 6, ['EXIT', 'DANGER', 'KEEP', 'LEVEL4'][v] , fg);
-  if (v === 0) p.hl(21, 8, 7, fg).dots(fg, 25, 6, 26, 7, 26, 9, 25, 10); else if (v === 2) p.text(20, 6, 'OUT'.slice(0, 2), fg);
+type Look = 'exit' | 'danger' | 'clinic' | 'stencil' | 'panel' | 'steel' | 'concrete';
+/** plate, lettering, lit upper edge, shaded lower edge */
+const SIGN: Record<Look, readonly [C, C, C, C]> = {
+  exit: ['teal0', 'bone', 'teal1', 'black'], danger: ['red1', 'bone', 'skin1', 'red0'], clinic: ['bone', 'teal0', 'bone', 'iron2'],
+  stencil: ['coal', 'bone', 'iron2', 'black'], panel: ['navy', 'mist', 'steel', 'black'], steel: ['iron1', 'bone', 'iron3', 'iron0'], concrete: ['iron1', 'bone', 'iron2', 'iron0'],
+};
+/** A plate with up to seven letters. An arrow takes the room of two of them. */
+function wallSign(p: Px, look: Look, word: string, arrow: -1 | 0 | 1 = 0): void {
+  const [bg, fg, hi, lo] = SIGN[look], tw = word.length * 4 - 1, w = Math.min(30, tw + (arrow ? 11 : 8)), x = (32 - w) >> 1, tx = arrow < 0 ? x + 9 : arrow ? x + 2 : x + ((w - tw) >> 1);
+  p.rect(x, 3, w, 10, bg).hl(x, 3, w, hi).vl(x + w - 1, 4, 9, lo).hl(x, 12, w, lo).hl(x, 13, w, 'black').text(tx, 6, word, fg);
+  if (arrow) { const t = arrow < 0 ? x + 2 : x + w - 3; p.hl(arrow < 0 ? t : t - 4, 8, 5, fg).dots(fg, t - arrow, 7, t - arrow, 9, t - arrow * 2, 6, t - arrow * 2, 10); }
+  else p.dots(lo, x + 1, 4, x + w - 3, 4, x + 1, 11, x + w - 3, 11);
 }
 function poster(p: Px, v: number): void {
   p.rect(2, 1, 12, 14, 'bone').vl(13, 2, 13, 'iron3').hl(2, 15, 12, 'iron1').set(2, 14, null).set(13, 1, null);
@@ -52,9 +60,11 @@ function clock(p: Px, f: number): void {
   p.oval(2, 2, 12, 12, 'iron1').oval(2, 1, 12, 12, 'iron3').oval(3, 2, 10, 10, 'bone').dots('iron2', 8, 3, 7, 3, 4, 7, 11, 7, 7, 10, 8, 10).line(7, 7, 5, 5, 'black').line(7, 7, 10, 5, 'iron0').set(7, 7, 'red1');
   if (f) p.set(8, 9, 'red1').set(8, 8, 'red1'); else p.set(7, 9, 'red1').set(7, 8, 'red1');
 }
+/** A square panel meter, so it is never taken for a clock. */
 function wallGauge(p: Px, v: number): void {
-  p.rect(7, 11, 3, 5, 'iron2').vl(7, 11, 5, 'bone').vl(9, 11, 5, 'iron0').oval(2, 1, 12, 12, 'iron0').oval(2, 0, 12, 12, 'iron3').oval(3, 1, 10, 10, 'bone').oval(4, 2, 8, 8, 'bone');
-  p.dots('iron2', 4, 7, 4, 5, 6, 3, 9, 3, 11, 5).dots('red1', 11, 7, 11, 6, 10, 4).line(7, 6, v ? 10 : 5, v ? 7 : 4, 'black').hl(6, 9, 4, 'iron3').set(4, 3, 'white');
+  p.rect(6, 13, 4, 3, 'iron1').vl(6, 13, 3, 'iron3').rect(1, 1, 14, 12, 'iron2').hl(1, 1, 14, 'bone').vl(1, 1, 12, 'iron3').hl(1, 12, 14, 'iron0').vl(14, 2, 11, 'iron0').hl(1, 13, 14, 'black');
+  p.rect(3, 3, 10, 7, 'bone').hl(3, 3, 10, 'iron3').dots('iron2', 4, 6, 5, 5, 7, 4, 9, 4).dots('red1', 10, 5, 11, 5, 11, 6).line(8, 9, v ? 10 : 5, v ? 6 : 6, 'black').hl(7, 9, 3, 'iron1');
+  p.dots('iron0', 3, 11, 12, 11).hl(6, 11, 4, 'iron1');
 }
 function wallCable(p: Px, v: number): void {
   const sagging = (x0: number, y0: number, x1: number, y1: number, drop: number, c: C, d: C): void => {
@@ -93,7 +103,16 @@ export function wallDecor(add: AddDecor): void {
   add('wallScreens', sprite(48, 28, (p) => wallScreens(p, -1), false), { on: [0, 1, 2, 3, 4, 5].map((f) => sprite(48, 28, (p) => wallScreens(p, f), false)), fps: 2 });
   for (const v of [0, 1]) add('wallPipes', sprite(48, 32, (p) => wallPipes(p, v), false));
   add('wallVent', sprite(16, 16, wallVent, false));
-  for (const v of [0, 1, 3]) add('wallSign', sprite(32, 15, (p) => wallSign(p, v), false));
+  const sign = (look: Look, word: string, arrow: -1 | 0 | 1 = 0): Px => sprite(32, 15, (p) => wallSign(p, look, word, arrow), false);
+  add('wallSign', sign('steel', 'LEVEL 4'));
+  const signs: [RoomId, Px, [number, number, Px][]][] = [
+    ['lab', sign('clinic', 'QUIET'), [[13, 5, sign('exit', 'EXIT', -1)], [21, 5, sign('clinic', 'LEVEL 4')], [6, 21, sign('clinic', 'BEDS')], [50, 10, sign('clinic', 'STORE', 1)]]],
+    ['storage', sign('stencil', 'NO FIRE'), [[9, 20, sign('stencil', 'GOODS')], [15, 14, sign('stencil', 'RETURNS')], [23, 18, sign('stencil', 'AISLE 3')]]],
+    ['security', sign('panel', 'STAFF'), [[15, 8, sign('danger', 'CAGE')], [26, 8, sign('panel', 'CTRL', 1)], [39, 5, sign('panel', 'STAFF')]]],
+    ['reactor', sign('steel', 'EARS ON'), [[5, 11, sign('steel', 'AIRLOCK')], [27, 2, sign('danger', 'DANGER')]]],
+    ['lift', sign('concrete', 'MUSTER'), [[24, 4, sign('exit', 'EXIT', 1)], [20, 17, sign('concrete', 'PASSES')], [5, 13, sign('concrete', 'MUSTER')]]],
+  ];
+  for (const [only, rest, at] of signs) for (const px of placed('wallSign', rest, at)) add('wallSign', px, { only });
   for (const v of [0, 1, 2, 3]) add('poster', sprite(16, 16, (p) => poster(p, v), false));
   add('clock', sprite(16, 16, (p) => clock(p, 0), false), { on: [0, 1].map((f) => sprite(16, 16, (p) => clock(p, f), false)), fps: 1 });
   for (const v of [0, 1]) add('wallGauge', sprite(16, 16, (p) => wallGauge(p, v), false));

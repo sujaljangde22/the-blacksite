@@ -1,7 +1,7 @@
 // Security, reactor and lift lobby pieces.
 import { Px, bayer, hash, noise, type C } from './env-px';
-import { BLUE, CONCRETE, DARK, IRON, NAVY, RED, STEEL, box, drum, screen, sprite } from './env-kit';
-import type { AddDecor } from './decor';
+import { BLUE, CONCRETE, DARK, ENAMEL, IRON, NAVY, RED, STEEL, box, drum, screen, sprite } from './env-kit';
+import { placed, type AddDecor } from './decor';
 
 function consoleDesk(p: Px, v: number, f: number): void {
   const on = f >= 0;
@@ -78,10 +78,11 @@ function cage(p: Px, mask: number): void {
   if (!(mask & 8)) post(0, 0);
   if (!(mask & 2)) post(13, 0);
 }
+/** A gate post with one glass paddle across the way. */
 function turnstile(p: Px): void {
-  box(p, 1, 6, 7, 6, 12, STEEL); p.rect(2, 8, 5, 2, 'black').hl(2, 8, 3, 'teal1').hl(1, 18, 7, 'steel').rect(3, 14, 3, 5, 'slate');
-  p.rect(8, 9, 3, 5, 'iron2').hl(8, 9, 3, 'bone').vl(10, 10, 4, 'iron0');
-  p.line(11, 10, 17, 9, 'bone').line(11, 11, 17, 10, 'iron2').line(10, 13, 15, 20, 'iron3').line(11, 13, 16, 20, 'iron1').line(9, 9, 12, 3, 'iron3').line(10, 9, 13, 3, 'iron1').rect(17, 8, 2, 3, 'iron3').rect(12, 1, 3, 3, 'iron3').rect(14, 20, 3, 2, 'iron2');
+  p.rect(9, 7, 9, 11, 'navy').frame(9, 7, 9, 11, 'haze').hl(9, 6, 9, 'bone').vl(17, 7, 11, 'steel').line(10, 14, 15, 9, 'steel').line(10, 16, 16, 10, 'haze').rect(10, 18, 7, 1, 'iron1');
+  p.rect(7, 9, 3, 2, 'iron3').rect(7, 14, 3, 2, 'iron3').hl(7, 10, 3, 'iron1').hl(7, 15, 3, 'iron1');
+  box(p, 1, 3, 7, 5, 14, STEEL); p.rect(2, 4, 5, 3, 'black').hl(3, 5, 3, 'red1').rect(3, 11, 3, 6, 'slate').hl(3, 11, 3, 'navy').hl(1, 21, 7, 'slate');
 }
 function gunLocker(p: Px, v: number): void {
   box(p, 1, 1, 32, 5, 34, DARK);
@@ -126,6 +127,12 @@ function railing(p: Px, mask: number): void { // 16 wide, 26 tall
     if (mask & 8) { p.hl(0, 5, 7, 'skin2').hl(0, 6, 7, 'amber1').hl(0, 13, 7, 'amber1').hl(0, 14, 7, 'amber0'); }
     if (mask & 2) { p.hl(8, 5, 8, 'skin2').hl(8, 6, 8, 'amber1').hl(8, 13, 8, 'amber1').hl(8, 14, 8, 'amber0'); }
     post(6);
+    return;
+  }
+  if (!mask) { // on its own: a crash barrier, not a scrap of rail that could pass for a chair
+    for (const x of [2, 11]) p.rect(x, 5, 3, 19, 'iron2').vl(x, 5, 19, 'iron3').vl(x + 2, 5, 19, 'iron0').hl(x - 1, 23, 5, 'iron1').hl(x - 1, 24, 5, 'black');
+    for (let y = 8; y < 16; y++) for (let x = 0; x < 16; x++) p.set(x, y, (x + y) % 8 < 4 ? (y === 8 ? 'skin2' : 'amber1') : 'iron0');
+    p.hl(0, 7, 16, 'iron3').hl(0, 16, 16, 'black').vl(15, 8, 8, 'amber0');
     return;
   }
   const x0 = mask & 8 ? 0 : 2, x1 = mask & 2 ? 16 : 14;
@@ -197,13 +204,43 @@ export function coreVessel(p: Px, f: number, hot: boolean): void {
 
 // ------------------------------------------------------------------ lift lobby
 
+/** Bare concrete, the shape every column starts from. */
 function pillar(p: Px, v: number): void {
   box(p, 1, 1, 16, 8, 38, CONCRETE);
   for (let y = 16; y < 46; y += 7) p.hl(2, y, 14, 'iron1').hl(2, y + 1, 14, 'iron3');
   for (let y = 10; y < 46; y++) for (let x = 2; x < 16; x++) { const n = noise(x, y, 5, 90 + v); if (n > 0.78) p.set(x, y, 'iron3'); else if (n < 0.2 && bayer(x, y, 7)) p.set(x, y, 'iron1'); }
-  p.rect(1, 40, 16, 6, 'iron1'); for (let x = 1; x < 17; x++) for (let y = 40; y < 45; y++) p.set(x, y, (x + y) % 8 < 4 ? 'amber1' : 'iron0');
-  p.hl(1, 40, 16, 'skin2').hl(1, 45, 16, 'black');
-  if (v) p.rect(4, 26, 7, 8, 'iron1').vl(6, 26, 8, 'amber0').vl(9, 26, 8, 'amber1').hl(4, 26, 7, 'black').dots('iron3', 5, 34, 8, 34); else p.caps(4, 20, 'B4', 'iron0');
+  p.hl(1, 46, 16, 'black');
+}
+/** Lift lobby: board-marked concrete with the column's own number, some of it broken back to the bars. */
+function liftPillar(p: Px, n: number): void {
+  pillar(p, n);
+  for (const [x, y] of [[4, 13], [12, 13], [4, 41], [12, 41]]) p.rect(x, y, 2, 1, 'black').hl(x, y + 1, 2, 'iron3');
+  if (n % 3 === 0) { p.rect(9, 33, 7, 9, 'iron1').hl(9, 33, 7, 'black').vl(9, 34, 7, 'iron0').vl(11, 34, 8, 'amber1').vl(14, 34, 8, 'amber0').hl(10, 42, 6, 'bone').set(8, 35, 'iron1').set(8, 38, 'iron1'); }
+  if (n) p.caps(6, 19, String(n), 'iron0');
+}
+/** Laboratory: the wall's own enamel and green tile, wrapped round a column. */
+function labPillar(p: Px, v: number): void {
+  box(p, 1, 1, 16, 8, 38, ENAMEL);
+  p.rect(2, 20, 14, 2, 'teal1').hl(2, 28, 14, 'bone').hl(2, 29, 14, 'moss0').rect(2, 30, 14, 12, 'moss2');
+  for (let x = 2; x < 16; x += 5) p.vl(x, 30, 12, 'moss1');
+  p.hl(2, 35, 14, 'moss1').hl(2, 41, 14, 'moss1').rect(1, 42, 16, 4, 'iron2').hl(1, 42, 16, 'iron3').vl(16, 10, 36, 'steel').hl(1, 46, 16, 'black');
+  if (v) p.rect(8, 31, 4, 4, 'iron2').hl(8, 31, 4, 'iron1').rect(4, 12, 6, 4, 'iron3').dots('bone', 5, 16, 7, 16); else p.rect(4, 36, 3, 5, 'iron2').hl(4, 36, 3, 'iron1');
+}
+/** Security: dark cladding in two panels, with the band that runs round the walls. */
+function securityPillar(p: Px, v: number): void {
+  box(p, 1, 1, 16, 8, 38, NAVY);
+  p.vl(8, 10, 30, 'coal').vl(9, 10, 30, 'steel').hl(2, 11, 14, 'steel').rect(2, 32, 14, 2, 'teal1').hl(2, 33, 14, 'teal0').rect(1, 40, 16, 6, 'iron2').hl(1, 40, 16, 'iron3').hl(1, 45, 16, 'iron0').hl(1, 46, 16, 'black');
+  p.rect(3, 16, 5, 7, 'black').hl(3, 16, 5, 'haze').text(4, 17, 'ABC'[v], 'mist');
+}
+/** Reactor: a riveted steel column between two flanges, painted against knocks at the foot. */
+function reactorPillar(p: Px, v: number): void {
+  box(p, 1, 1, 16, 8, 38, IRON);
+  p.rect(5, 10, 8, 28, 'iron1').vl(5, 10, 28, 'black').vl(12, 10, 28, 'iron3').vl(6, 10, 28, 'iron0');
+  for (let y = 12; y < 38; y += 5) p.dots('bone', 3, y, 14, y).dots('iron0', 3, y + 1, 14, y + 1);
+  p.rect(1, 21, 16, 5, 'iron2').hl(1, 21, 16, 'bone').hl(1, 25, 16, 'iron0').hl(1, 23, 16, 'red1');
+  for (let y = 38; y < 46; y++) for (let x = 1; x < 17; x++) p.set(x, y, (x + y) % 8 < 4 ? 'amber1' : 'iron0');
+  p.hl(1, 38, 16, 'skin2').hl(1, 45, 16, 'black').hl(1, 46, 16, 'black');
+  for (let y = 10; y < 38; y++) for (let x = 1; x < 17; x++) if (noise(x, y, 4, 120 + v) > 0.79) p.set(x, y, bayer(x, y, 9) ? 'amber0' : 'amber1');
 }
 function bench(p: Px): void {
   p.rect(1, 3, 32, 7, 'skin1'); for (let j = 0; j < 7; j += 3) p.hl(1, 3 + j, 32, 'skin2').hl(1, 5 + j, 32, 'amber0');
@@ -230,6 +267,13 @@ export function securityDecor(add: AddDecor): void {
   for (const v of [0, 1]) add('pipeStack', sprite(18, 53, (p) => { const t = new Px(16, 52); pipeStack(t, v); p.blit(t, 1, 1); }));
   add('coreVessel', sprite(104, 120, (p) => coreVessel(p, -1, false)), { on: Array.from({ length: 8 }, (_, f) => sprite(104, 120, (p) => coreVessel(p, f, false))), hot: Array.from({ length: 8 }, (_, f) => sprite(104, 120, (p) => coreVessel(p, f, true))), fps: 8 });
   for (const v of [0, 1]) add('pillar', sprite(18, 48, (p) => pillar(p, v)));
+  for (const v of [0, 1]) add('pillar', sprite(18, 48, (p) => labPillar(p, v)), { only: 'lab' });
+  const clad = [[8, 12], [8, 15], [23, 12]].map(([x, y], i) => [x, y, sprite(18, 48, (p) => securityPillar(p, i))] as const);
+  for (const px of placed('pillar', clad[0][2], clad)) add('pillar', px, { only: 'security' });
+  for (const v of [0, 1, 2]) add('pillar', sprite(18, 48, (p) => reactorPillar(p, v)), { only: 'reactor' });
+  // Numbered as the builders would have, row by row from the lift.
+  const columns = [[5, 9], [10, 9], [24, 11], [29, 11], [34, 13], [5, 17], [24, 17], [29, 17], [11, 19]].map(([x, y], i) => [x, y, sprite(18, 48, (p) => liftPillar(p, i + 1))] as const);
+  for (const px of placed('pillar', sprite(18, 48, (p) => liftPillar(p, 0)), columns)) add('pillar', px, { only: 'lift' });
   add('bench', sprite(34, 19, bench));
   for (const v of [0, 1]) add('trolley', sprite(34, 26, (p) => trolley(p, v)));
 }
