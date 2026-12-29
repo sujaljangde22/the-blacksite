@@ -73,22 +73,28 @@ function halt(title: string, lines: string[]): void {
 /** The graphics driver can take the picture away at any time (sleep, a crash, an update). The game waits, and says why. */
 function watchPicture(g: Phaser.Game): void {
   let shown: Notice | null = null, slow = 0;
+  const listen = (on: boolean): void => {
+    for (const type of ['keydown', 'pointerdown']) if (on) window.addEventListener(type, go, true); else window.removeEventListener(type, go, true);
+  };
+  const go = (e: Event): void => {
+    e.stopImmediatePropagation(); e.preventDefault();
+    listen(false);
+    shown?.close(); shown = null;
+    keys.clear(); g.resume();
+  };
   g.renderer.on(Phaser.Renderer.Events.LOSE_WEBGL, () => {
     g.pause();
-    shown ??= notice('PICTURE LOST', ['The graphics card stopped drawing. Waiting for it to come back.']);
+    // It can go again before the player has answered the last message.
+    listen(false); window.clearTimeout(slow);
+    shown?.close();
+    shown = notice('PICTURE LOST', ['The graphics card stopped drawing. Waiting for it to come back.']);
     slow = window.setTimeout(() => { shown?.close(); shown = null; halt('PICTURE LOST', ['The graphics card stopped drawing and has not come back.', RELOAD]); }, 8000);
   });
   g.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => {
     window.clearTimeout(slow);
     if (halted) { window.location.reload(); return; }
     shown?.set('PICTURE BACK', ['Nothing moved while it was gone.', 'Press any key to go on.']);
-    const go = (e: Event): void => {
-      e.stopImmediatePropagation(); e.preventDefault();
-      window.removeEventListener('keydown', go, true); window.removeEventListener('pointerdown', go, true);
-      shown?.close(); shown = null;
-      keys.clear(); g.resume();
-    };
-    window.addEventListener('keydown', go, true); window.addEventListener('pointerdown', go, true);
+    listen(true);
   });
 }
 

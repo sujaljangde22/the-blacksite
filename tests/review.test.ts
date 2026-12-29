@@ -130,3 +130,22 @@ describe('what the panel and the prompts tell the player', () => {
     expect(use(w).find((e) => e.type === 'denied')).toMatchObject({ text: 'No power: Test Wing' });
   });
 });
+
+describe('progress keeps itself', () => {
+  const crane = { kind: 'switch' as const, id: 'crane', x: 15, y: 6, action: 'crane' as const, zone: 'ward' as const };
+  it('a switch that opens the way is still thrown after a restart', () => {
+    const w = makeWorld({ objects: [crane] }, { zones: both });
+    put(w, 14, 6); w.player.dir = 'e'; w.drain();
+    use(w); run(w, 3);
+    expect(w.state.flags).toContain('crane');
+    w.restart();
+    expect(w.state.flags).toContain('crane');
+  });
+  it('the panel names only doors that leave the room', () => {
+    const inner = ROOMS.security.objects.find((o) => o.id === 'cage-door')!;
+    expect(inner).toMatchObject({ zone: 'check' });
+    const start: GameState = { ...newState(), room: 'security', at: { x: 0, y: 0, dir: 's' } };
+    const w = new World(ROOMS, { checkpoint: start, escapeStart: null });
+    expect(w.panel(ROOMS.security.objects.find((o) => o.kind === 'panel')!.id).zones.find((z) => z.id === 'check')!.runs).toBe('');
+  });
+});
