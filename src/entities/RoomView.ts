@@ -86,6 +86,18 @@ export class RoomView implements RoomViewApi {
     return this.map.zoneAt(cx, y);
   }
 
+  /** Anything tall that the player walks behind turns thin, so they never lose sight of themselves. */
+  reveal(p: { x: number; y: number } | null, dt: number): void {
+    this.tall ??= this.parts.filter((o): o is Phaser.GameObjects.Image => o.type === 'Image' && 'frame' in o)
+      .filter((o) => ((o.depth > DEPTH.stand && o.depth < DEPTH.wallTop) || o.depth === DEPTH.over) && o.displayHeight > 18);
+    for (const o of this.tall) {
+      const covers = p !== null && o.depth > DEPTH.stand + p.y && o.x < p.x + 5 && o.x + o.displayWidth > p.x - 5 && o.y < p.y - 5 && o.y + o.displayHeight > p.y - 16;
+      const want = covers ? 0.4 : 1;
+      if (o.alpha !== want) o.setAlpha(Math.abs(want - o.alpha) < 0.05 || dt === 0 ? want : o.alpha + (want - o.alpha) * Math.min(1, dt * 10));
+    }
+  }
+  private tall: Phaser.GameObjects.Image[] | null = null;
+
   update(f: RoomFrame): void {
     const restarted = this.starter !== null && f.obj(this.starter).used;
     for (const l of this.live) {

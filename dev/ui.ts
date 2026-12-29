@@ -71,7 +71,7 @@ const ui: UiGame = {
     const mode = st.has('dead') ? 'dead' : escape ? (blackoutUsed ? 'spent' : 'blackout') : 'route';
     return {
       id, title: TITLES[group], mode, feeds, used: ZONE_IDS.filter((z) => list.includes(z) && zones[z]).length,
-      zones: ZONES.filter((z) => list.includes(z.id)).map((z) => ({ id: z.id, room: z.room, name: z.name, on: zones[z.id], wakes: WAKES[z.id], here: z.room === group })),
+      zones: ZONES.filter((z) => list.includes(z.id)).map((z) => ({ id: z.id, room: z.room, name: z.name, on: zones[z.id], wakes: WAKES[z.id], runs: z.id === 'ward' ? 'Storage door' : '', here: z.room === group })),
       canShutDown: st.has('shutdown'),
       sheds: litOrder.length >= feeds ? ZONES.find((z) => z.id === litOrder[0])!.name : null,
     };

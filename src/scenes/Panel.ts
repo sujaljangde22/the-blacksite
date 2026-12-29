@@ -31,8 +31,8 @@ export class Panel extends Overlay {
     this.id = d.id;
     this.view = this.ui.panel(this.id);
     this.fuses = []; this.spots.clear(); this.sparks = []; this.confirm = null; this.cover = 0; this.closeAt = Infinity; this.done = false;
-    const here = this.view.zones.findIndex((z) => z.here && (this.view.mode === 'blackout' || !z.on));
-    this.row = Math.max(0, here);
+    // Always the same place, so hands can learn it. In the escape, the first zone of this room.
+    this.row = this.view.mode === 'blackout' ? Math.max(0, this.view.zones.findIndex((z) => z.here)) : 0;
     for (const z of this.view.zones) if (z.on) this.fuses.push({ at: z.id, from: { x: 0, y: 0 }, t: 1 });
     this.stock();
     this.sfx('panelOpen');
@@ -259,11 +259,13 @@ export class Panel extends Overlay {
     if (this.onShut) { p.lines(tx, y + 5, wrap('The lift stops too. The way out is the maintenance ladder, which needs no power.', tw), 'ink', 10); return; }
     if (v.mode === 'spent') { p.lines(tx, y + 5, wrap('This panel has blown. It will not switch another zone.', tw), 'ink', 10); return; }
     if (!z) return;
+    // The door it runs goes on the same line when there is room for it.
+    const named = (s: string): string => { const full = `${s}: ${z.runs}`; return z.runs && textWidth(full) <= tw ? full : s; };
     const stops = z.wakes ? `Stops ${z.wakes}` : 'No machines there';
     if (v.mode === 'blackout') { say([[`Black out the ${z.name}`, 'ink'], [stops, 'iron1'], ['The power returns after ten seconds', 'iron1']]); return; }
-    if (z.on) { say([[`Cut the ${z.name}`, 'ink'], [stops, 'iron1'], ['Its feed goes back to the rack', 'iron1']]); return; }
+    if (z.on) { say([[named(`Cut the ${z.name}`), 'ink'], [stops, 'iron1'], ['Its feed goes back to the rack', 'iron1']]); return; }
     const cost = v.sheds ? `The ${v.sheds} goes dark` : 'Uses a spare feed';
-    say([[`Light the ${z.name}`, 'ink'], [z.wakes ? `Wakes ${z.wakes}` : 'No machines there', 'ink'], [cost, 'iron1']]);
+    say([[named(`Light the ${z.name}`), 'ink'], [z.wakes ? `Wakes ${z.wakes}` : 'No machines there', 'ink'], [cost, 'iron1']]);
   }
   /** Drawn shut when the panel has no supply. */
   private shutters(x: number, y: number, w: number, h: number): void {

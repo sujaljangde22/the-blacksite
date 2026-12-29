@@ -123,7 +123,7 @@ export class World {
     this.room = this.rooms[s.room];
     this.grid = new RoomGrid(this.room);
     this.over = null; this.alarm = null; this.focus = null;
-    this.bolts = []; this.pulses = []; this.blackouts = dark; this.pendingUse = false;
+    this.bolts = []; this.pulses = []; this.blackouts = dark; this.pendingUse = false; this.keep = false;
     this.running.clear(); this.doors.clear(); this.gates.clear();
     this.vx = this.vy = 0; this.stride = 0; this.actLeft = 0; this.afterAct = null; this.carry = 0;
     this.liftWait = s.flags.includes('liftCalled') && !s.flags.includes('liftHere') ? this.liftWait ?? ESCAPE.liftTime : null;
@@ -168,6 +168,18 @@ export class World {
     this.emit({ type: 'checkpoint' });
     return true;
   }
+  /** Something worth keeping has happened. It is saved as soon as nothing is hunting the player. */
+  private keep = false;
+  /** Saves progress, but still puts the player back where the last checkpoint was, never in front of a patrol. */
+  private keepProgress(): void {
+    const was = this.save.checkpoint;
+    if (this.state.escape || was.room !== this.state.room) { this.keep = false; return; }
+    if (this.over || this.alarm || this.actLeft > 0 || this.drones.some((d) => d.hunting)) return;
+    this.keep = false;
+    this.save = { checkpoint: { ...clone(this.state), at: { ...was.at } }, escapeStart: this.save.escapeStart };
+    this.opts.onSave?.(this.save);
+    this.emit({ type: 'checkpoint' });
+  }
   /** After being caught, or from the pause menu. After running out of time, back to the start of the escape. */
   restart(): void {
     const stats = { ...this.state.stats };
@@ -192,7 +204,7 @@ export class World {
   drain(): GameEvent[] { const e = this.events; this.events = []; return e; }
   private random = (): number => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   has(f: Flag): boolean { return this.state.flags.includes(f); }
-  private setFlag(f: Flag): void { if (!this.has(f)) { this.state.flags.push(f); this.emit({ type: 'flag', flag: f }); } }
+  private setFlag(f: Flag): void { if (!this.has(f)) { this.state.flags.push(f); this.emit({ type: 'flag', flag: f }); this.keep = true; } }
   private zoneOn = (z: ZoneId | null): boolean => isOn(this.state, z);
 
   /** Drones within earshot come to look. */
@@ -276,6 +288,7 @@ export class World {
     this.spreadDrones();
     this.updateCameras(dt);
     this.updateAlarm(dt);
+    if (this.keep) this.keepProgress();
     this.updateFocus();
     if (input.use || this.pendingUse) { this.pendingUse = false; this.use(); }
     this.checkCaught();
@@ -637,7 +650,7 @@ export class World {
       }, 0.15);
       case 'terminal':
         if (this.terminal(o.id).solved) return null;
-        return this.zoneOn(o.zone) ? this.yes('Use terminal', () => this.emit({ type: 'open', overlay: 'terminal', id: o.id }), 0.15) : this.no(o, 'No power');
+        return this.zoneOn(o.zone) ? this.yes('Use terminal', () => this.emit({ type: 'open', overlay: 'terminal', id: o.id }), 0.15) : this.no(o, `No power: ${zoneName(o.zone)}`);
       case 'switch': return this.describeSwitch(o);
       case 'machine':
         if (this.running.has(o.id)) return null;
@@ -645,7 +658,7 @@ export class World {
           this.running.set(o.id, 6.99);
           this.emit({ type: 'machine', id: o.id, on: true });
           this.noise((o.x + o.w / 2) * TILE, (o.y + o.h / 2) * TILE, NOISE.machine, 'machine');
-        }) : this.no(o, 'No power');
+        }) : this.no(o, `No power: ${zoneName(o.zone)}`);
       case 'pickup': {
         if (s.taken.includes(o.id)) return null;
         const name = ITEMS[o.item].name;
@@ -653,6 +666,7 @@ export class World {
           s.taken.push(o.id);
           if (o.item === 'bolts') s.bolts = PLAYER.maxBolts; else s.items.push(o.item);
           this.emit({ type: 'pickup', item: o.item, text: name });
+          if (o.item !== 'bolts') this.keep = true;
         });
       }
       case 'bin':
@@ -665,7 +679,7 @@ export class World {
         }, 0.15);
       case 'hide': return this.yes('Hide', () => this.enterHiding(o), 0.3);
       case 'duct':
-        if (!ductOpens(o, s)) return this.no(o, 'Fan is running');
+        if (!ductOpens(o, s)) return this.no(o, `Fan is running: ${zoneName(o.fanZone!)}`);
         return { text: 'Crawl in', ok: true, act: () => {
           this.emit({ type: 'duct', id: o.id });
           this.act('crawl', 0.6, () => {
@@ -685,6 +699,8 @@ export class World {
           this.over = 'room'; this.emit({ type: 'room', to: o.to.room, spawn: o.to.spawn });
         }, 0.5);
       }
+      case 'container': return this.has('crane') ? null : this.no(o, 'Too heavy. Needs the crane');
+      case 'maglock': return this.gates.get(o.id)!.closed ? this.no(o, `Held shut by power: ${o.zones.filter((z) => s.zones[z]).map(zoneName).join(', ')}`) : null;
       default: return null;
     }
   }
@@ -709,7 +725,7 @@ export class World {
       }, 0.3);
     }
     switch (doorOpens(o, s, this.sideOf(o))) {
-      case 'unpowered': return this.no(o, 'No power');
+      case 'unpowered': return this.no(o, `No power: ${zoneName(o.zone)}`);
       case 'card': return this.no(o, `Needs ${ITEMS[o.card!].name}`);
       case 'code': return this.yes('Enter code', () => this.emit({ type: 'open', overlay: 'keypad', id: o.id }), 0.1);
       default: return this.yes('Open', () => this.openDoor(d), 0.12);
@@ -719,7 +735,7 @@ export class World {
     const s = this.state, at = { x: (o.x + 0.5) * TILE, y: (o.y + 0.5) * TILE };
     const loud = (r: number, source: 'valve' | 'crane', times: number) => { for (let i = 0; i < times; i++) this.pulses.push({ ...at, r, source, at: this.time + i * 1.1 }); };
     const fire = (flag: Flag) => { this.emit({ type: 'switch', id: o.id, action: o.action }); this.setFlag(flag); };
-    if (!this.zoneOn(o.zone)) return o.action === 'reactor' && this.has('restarted') ? null : this.no(o, 'No power');
+    if (!this.zoneOn(o.zone)) return o.action === 'reactor' && this.has('restarted') ? null : this.no(o, `No power: ${zoneName(o.zone!)}`);
     switch (o.action) {
       case 'crane': return this.has('crane') ? null : this.yes('Run the crane', () => { fire('crane'); loud(NOISE.crane, 'crane', 5); }, 0.35);
       case 'valve1': case 'valve2': case 'valve3': {
@@ -774,13 +790,23 @@ export class World {
       ? { zones: ZONE_IDS, feeds: FEEDS_LINKED + (this.state.items.includes('fuse') ? 1 : 0) }
       : { zones: PANEL_GROUPS[def.group], feeds: PANEL_GROUPS[def.group].length ? FEEDS_UNLINKED : 0 };
   }
+  /** The doors out of this room that a zone runs, e.g. "Storage door". */
+  private runs(z: ZoneId): string {
+    const exits = this.room.objects.filter((o) => o.kind === 'exit');
+    return this.room.objects.flatMap((o) => {
+      if (o.kind !== 'door' || !o.crossRoom || o.zone !== z) return [];
+      const out = [...exits].sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0];
+      return out ? [`${ROOM_NAMES[out.to]} door`] : [];
+    }).join(', ');
+  }
   private wakes(z: ZoneId): string {
     let orderlies = 0, cams = 0;
     for (const r of Object.values(this.rooms)) {
       orderlies += r.drones.filter((d) => d.type === 'orderly' && d.zone === z && (!d.escapeOnly || this.state.escape)).length;
       cams += r.cameras.filter((c) => c.zone === z).length;
     }
-    return [orderlies ? `${orderlies} Orderl${orderlies === 1 ? 'y' : 'ies'}` : '', cams ? `${cams} camera${cams === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+    const lasers = !this.has('laser') && !this.has('restarted') && Object.values(this.rooms).some((r) => r.objects.some((o) => o.kind === 'laser' && o.zone === z));
+    return [orderlies ? `${orderlies} Orderl${orderlies === 1 ? 'y' : 'ies'}` : '', cams ? `${cams} camera${cams === 1 ? '' : 's'}` : '', lasers ? 'lasers' : ''].filter(Boolean).join(', ');
   }
   panel(id: string): PanelView {
     const def = this.panelDef(id), s = this.state, scope = this.panelScope(def);
@@ -790,7 +816,7 @@ export class World {
     return {
       id, mode, sheds: oldest ? zoneName(oldest) : null, title: this.has('linked') ? 'Site power' : `${ROOM_NAMES[this.room.id]} power`,
       feeds: scope.feeds, used,
-      zones: ZONES.filter((z) => zones.includes(z.id)).map((z) => ({ ...z, on: s.zones[z.id], wakes: this.wakes(z.id), here: z.room === this.room.id })),
+      zones: ZONES.filter((z) => zones.includes(z.id)).map((z) => ({ ...z, on: s.zones[z.id], wakes: this.wakes(z.id), runs: this.runs(z.id), here: z.room === this.room.id })),
       canShutDown: this.room.id === 'lift' && this.has('liftHere') && s.logs.length >= LOGS_FOR_BLACKOUT,
     };
   }

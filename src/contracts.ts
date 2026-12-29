@@ -102,7 +102,7 @@ export interface HudView {
   /** Seconds until the lift arrives, once called. */
   lift: number | null;
 }
-export interface PanelZone { id: ZoneId; room: RoomId; name: string; on: boolean; /** e.g. "1 Orderly, 2 cameras", or "" */ wakes: string; here: boolean }
+export interface PanelZone { id: ZoneId; room: RoomId; name: string; on: boolean; /** e.g. "1 Orderly, 2 cameras", or "" */ wakes: string; /** Doors out of this room it runs, e.g. "Storage door", or "" */ runs: string; here: boolean }
 export interface PanelView {
   id: string; title: string;
   /** route: move feeds. blackout: escape mode, pick one zone once. dead: grid not linked. spent: blackout already used. */

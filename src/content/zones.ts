@@ -28,5 +28,5 @@ export const FEEDS_LINKED = 3;
 
 /** Power at the start of a new game. */
 export const START_ZONES: Record<ZoneId, boolean> = {
-  ward: false, test: true, bay: false, cold: false, check: true, control: false, pump: false, core: false, lobby: false,
+  ward: false, test: true, bay: true, cold: false, check: true, control: false, pump: false, core: false, lobby: false,
 };

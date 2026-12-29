@@ -153,6 +153,7 @@ export class Game extends Phaser.Scene implements UiGame {
     const v = this.views, w = this.world;
     if (!v) return;
     const time = w.time, player = w.player;
+    v.room.reveal(player.hiddenIn ? null : player, dt);
     v.room.update({ time, dt, zones: w.state.zones, obj: (id) => w.objState(id) });
     v.actors.update({ time, dt, player, drones: w.drones, cameras: w.cameras, bolts: w.bolts });
     v.light.update({
@@ -220,6 +221,7 @@ export class Game extends Phaser.Scene implements UiGame {
   private teach(): void {
     const w = this.world, p = w.player;
     if (p.lit && w.drones.some((d) => d.active && Math.hypot(d.x - p.x, d.y - p.y) < 230)) this.hint('light', 'In shadow they cannot see as far');
+    if (w.drones.some((d) => d.type === 'porter' && d.active && Math.abs(d.x - p.x) < 200 && Math.abs(d.y - p.y) < 115)) this.hint('porter', 'A Porter carries its own lamp. The dark will not hide you from it');
   }
 
   private handle(e: GameEvent): void {

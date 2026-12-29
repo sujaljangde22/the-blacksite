@@ -78,7 +78,7 @@ describe('power and doors', () => {
     put(w, 14, 5);
     use(w);
     expect(w.objState('door').open).toBe(1);
-    put(w, 5, 5);
+    put(w, 5, 5); w.drain();
     run(w, 3.5);
     expect(w.objState('door').open).toBe(0);
     w.toggleZone('panel', 'ward');
@@ -93,7 +93,7 @@ describe('power and doors', () => {
     run(w, 6);
     expect(w.objState('door').open).toBe(1);
     w.toggleZone('panel', 'ward');
-    put(w, 5, 5);
+    put(w, 5, 5); w.drain();
     run(w, 6);
     expect(w.objState('door').open).toBe(1);
     put(w, 15, 5);
@@ -260,12 +260,24 @@ describe('awkward moments', () => {
     run(w, 1);
     expect(w.objState('door').open).toBe(1);
   });
-  it('restarting keeps the count of times caught and puts everything else back', () => {
+  it('restarting keeps what was found and the count, and puts the player back at the checkpoint', () => {
     const w = makeWorld({ objects: [{ kind: 'pickup', id: 'c', x: 5, y: 5, item: 'card1' }] });
-    put(w, 5, 5); use(w);
+    const was = { x: w.player.x, y: w.player.y };
+    put(w, 5, 5); w.drain();
+    expect(use(w).map((e) => e.type)).toContain('checkpoint');
     w.state.stats.caught = 3;
     w.restart();
-    expect(w.state.items).toEqual([]);
+    expect(w.state.items).toEqual(['card1']);
+    expect(w.player).toMatchObject(was);
     expect(w.state.stats.caught).toBe(3);
+  });
+  it('progress is not saved while something is hunting, only once it gives up', () => {
+    const w = makeWorld({ objects: [{ kind: 'pickup', id: 'c', x: 5, y: 5, item: 'card1' }], drones: [orderly()] }, { zones: on });
+    put(w, 5, 5); w.drain();
+    const d = w.drones[0];
+    Object.assign(d, { mood: 'suspicious', target: { x: 12 * 16, y: 9 * 16 }, wait: 1 });
+    expect(use(w).map((e) => e.type)).not.toContain('checkpoint');
+    put(w, 29, 10);
+    expect(run(w, 25).map((e) => e.type)).toContain('checkpoint');
   });
 });
